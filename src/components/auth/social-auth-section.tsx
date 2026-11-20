@@ -1,0 +1,82 @@
+import { useSSO } from '@clerk/expo';
+import { useState } from 'react';
+import { Text, View } from 'react-native';
+
+import { SocialAuthButton, type Provider } from '@/components/auth/social-auth-button';
+import { toAuthError } from '@/lib/auth-errors';
+
+const STRATEGY = { google: 'oauth_google', apple: 'oauth_apple' } as const;
+
+/**
+ * "أو" divider plus the Apple / Google buttons, driven by Clerk's browser SSO (`useSSO`).
+ * Works in Expo Go, development builds and on web. A provider must be enabled under
+ * Clerk Dashboard → User & authentication → SSO connections, or its button errors.
+ */
+export function SocialAuthSection({
+  screen,
+  disabled = false,
+  onError,
+}: {
+  /** Used as error-report context. */
+  screen: string;
+  disabled?: boolean;
+  onError: (message: string | null) => void;
+}) {
+  const { startSSOFlow } = useSSO();
+  const [busy, setBusy] = useState<Provider | null>(null);
+
+  const signInWith = async (provider: Provider) => {
+    onError(null);
+    setBusy(provider);
+    try {
+      const { createdSessionId, setActive, signUp } = await startSSOFlow({
+        strategy: STRATEGY[provider],
+      });
+      if (createdSessionId && setActive) {
+        // Route guards in the root layout move the user into the app once the session is active.
+        await setActive({ session: createdSessionId });
+      } else if (signUp?.status === 'missing_requirements') {
+        // The instance requires a field the provider doesn't supply. Nothing is required beyond
+        // what Google/Apple provide today, so this means the Clerk settings changed.
+        onError(
+          toAuthError(
+            new Error(`SSO sign-up missing: ${signUp.missingFields.join(',')}`),
+            `${screen}:sso_${provider}`,
+          ).message,
+        );
+      }
+      // No session and nothing missing: the user closed the browser. Not an error.
+    } catch (error) {
+      onError(toAuthError(error, `${screen}:sso_${provider}`).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <>
+      <View className="mt-[12px] flex-row items-center px-[3px]">
+        <View className="h-px flex-1 bg-divider" />
+        <Text className="mx-[12px] font-tajawal-medium text-[16px] leading-[22px] text-ink">
+          أو
+        </Text>
+        <View className="h-px flex-1 bg-divider" />
+      </View>
+
+      <View className="mt-[4px] flex-row-reverse justify-center gap-[23px]">
+        <SocialAuthButton
+          provider="apple"
+          loading={busy === 'apple'}
+          disabled={disabled || (busy !== null && busy !== 'apple')}
+          onPress={() => signInWith('apple')}
+        />
+        <SocialAuthButton
+          provider="google"
+          loading={busy === 'google'}
+          disabled={disabled || (busy !== null && busy !== 'google')}
+          onPress={() => signInWith('google')}
+        />
+      </View>
+    </>
+  );
+}

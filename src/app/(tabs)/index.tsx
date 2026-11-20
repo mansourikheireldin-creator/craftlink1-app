@@ -3,6 +3,7 @@ import { Platform, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AnimatedIcon } from '@/components/animated-icon';
+import { SignOutButton } from '@/components/auth/sign-out-button';
 import { HintRow } from '@/components/hint-row';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -54,6 +55,9 @@ export default function HomeScreen() {
             hint={<ThemedText type="code">npm run reset-project</ThemedText>}
           />
         </ThemedView>
+
+        {/* Temporary home for sign-out until the real profile/settings screen exists. */}
+        <SignOutButton />
 
         {Platform.OS === 'web' && <WebBadge />}
       </SafeAreaView>
