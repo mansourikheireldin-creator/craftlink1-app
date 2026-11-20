@@ -1,7 +1,7 @@
 import { useSignIn } from '@clerk/expo';
 import * as Sentry from '@sentry/react-native';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { AuthScreen } from '@/components/auth/auth-screen';
@@ -25,12 +25,30 @@ const SECOND_FACTOR_COPY: Record<SecondFactor, { title: string; subtitle: string
 
 export default function SignInScreen() {
   const { signIn, fetchStatus } = useSignIn();
-  const busy = fetchStatus === 'fetching';
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<AuthError | null>(null);
   const [secondFactor, setSecondFactor] = useState<SecondFactor | null>(null);
+
+  // fetchStatus drops back to idle between the Clerk calls of one submission
+  // (attempt → finalize / send code), so it can't guard a whole operation.
+  // The ref blocks re-entry synchronously; the state drives the UI.
+  const inFlight = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
+  const busy = submitting || fetchStatus === 'fetching';
+
+  const guarded = async (operation: () => Promise<unknown>) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setSubmitting(true);
+    try {
+      await operation();
+    } finally {
+      inFlight.current = false;
+      setSubmitting(false);
+    }
+  };
 
   const fail = (err: unknown) => setError(toAuthError(err, SCREEN));
 
@@ -65,37 +83,39 @@ export default function SignInScreen() {
     setSecondFactor(factor);
   };
 
-  const handleSignIn = async () => {
-    const value = identifier.trim();
-    if (!value) return setError({ field: 'identifier', message: REQUIRED });
-    if (!password) return setError({ field: 'password', message: REQUIRED });
-    setError(null);
-    const { error: signInError } = await signIn.password({
-      identifier: looksLikePhone(value) ? toE164(value) : value,
-      password,
+  const handleSignIn = () =>
+    guarded(async () => {
+      const value = identifier.trim();
+      if (!value) return setError({ field: 'identifier', message: REQUIRED });
+      if (!password) return setError({ field: 'password', message: REQUIRED });
+      setError(null);
+      const { error: signInError } = await signIn.password({
+        identifier: looksLikePhone(value) ? toE164(value) : value,
+        password,
+      });
+      if (signInError) return fail(signInError);
+
+      if (signIn.status === 'complete') await finish();
+      else if (signIn.status === 'needs_second_factor' || signIn.status === 'needs_client_trust') {
+        await startSecondFactor();
+      } else {
+        fail(new Error(`Unhandled sign-in status: ${signIn.status}`));
+      }
     });
-    if (signInError) return fail(signInError);
 
-    if (signIn.status === 'complete') await finish();
-    else if (signIn.status === 'needs_second_factor' || signIn.status === 'needs_client_trust') {
-      await startSecondFactor();
-    } else {
-      fail(new Error(`Unhandled sign-in status: ${signIn.status}`));
-    }
-  };
-
-  const handleVerify = async (code: string) => {
-    setError(null);
-    const verify =
-      secondFactor === 'email_code'
-        ? signIn.mfa.verifyEmailCode({ code })
-        : secondFactor === 'phone_code'
-          ? signIn.mfa.verifyPhoneCode({ code })
-          : signIn.mfa.verifyTOTP({ code });
-    const { error: verifyError } = await verify;
-    if (verifyError) return fail(verifyError);
-    if (signIn.status === 'complete') await finish();
-  };
+  const handleVerify = (code: string) =>
+    guarded(async () => {
+      setError(null);
+      const verify =
+        secondFactor === 'email_code'
+          ? signIn.mfa.verifyEmailCode({ code })
+          : secondFactor === 'phone_code'
+            ? signIn.mfa.verifyPhoneCode({ code })
+            : signIn.mfa.verifyTOTP({ code });
+      const { error: verifyError } = await verify;
+      if (verifyError) return fail(verifyError);
+      if (signIn.status === 'complete') await finish();
+    });
 
   const handleResend = async () => {
     setError(null);
@@ -157,8 +177,12 @@ export default function SignInScreen() {
         />
       </View>
 
-      {/* Password reset isn't wired yet — see the forgot-password custom flow. */}
-      <Pressable accessibilityRole="link" hitSlop={8} className="mt-[9px] self-center">
+      <Pressable
+        accessibilityRole="link"
+        hitSlop={8}
+        disabled={busy}
+        onPress={() => router.push({ pathname: '/forgot-password', params: { identifier: identifier.trim() } })}
+        className="mt-[9px] self-center">
         <Text className="font-tajawal-bold text-[13px] leading-[22px] text-brand-teal">نسيت كلمة المرور؟</Text>
       </Pressable>
 

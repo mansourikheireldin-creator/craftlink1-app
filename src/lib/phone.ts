@@ -1,9 +1,13 @@
 /** Algeria — CraftLink is a local platform for Boumerdès. */
 const DEFAULT_COUNTRY_CODE = '213';
 
-/** True when the input looks like a phone number rather than an email address. */
+/**
+ * True when the input looks like a phone number rather than an email address.
+ * Allows common formatting — spaces, dashes and parentheses, e.g. `+213 (555) 12-34-56`;
+ * `toE164` strips it.
+ */
 export function looksLikePhone(value: string): boolean {
-  return /^[+\d][\d\s-]*$/.test(value.trim());
+  return /^[+\d(][\d\s()-]*$/.test(value.trim());
 }
 
 /**

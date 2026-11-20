@@ -1,7 +1,7 @@
 import { useSignUp } from '@clerk/expo';
 import * as Sentry from '@sentry/react-native';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { AuthScreen } from '@/components/auth/auth-screen';
@@ -24,13 +24,31 @@ const REQUIRED = 'هذا الحقل مطلوب.';
  */
 export default function SignUpScreen() {
   const { signUp, fetchStatus } = useSignUp();
-  const busy = fetchStatus === 'fetching';
 
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [verifyingEmail, setVerifyingEmail] = useState(false);
   const [error, setError] = useState<AuthError | null>(null);
+
+  // fetchStatus drops back to idle between the Clerk calls of one submission
+  // (create → send code / finalize), so it can't guard a whole operation.
+  // The ref blocks re-entry synchronously; the state drives the UI.
+  const inFlight = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
+  const busy = submitting || fetchStatus === 'fetching';
+
+  const guarded = async (operation: () => Promise<unknown>) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setSubmitting(true);
+    try {
+      await operation();
+    } finally {
+      inFlight.current = false;
+      setSubmitting(false);
+    }
+  };
 
   const fail = (err: unknown) => setError(toAuthError(err, SCREEN));
 
@@ -61,30 +79,32 @@ export default function SignUpScreen() {
     fail(new Error(`Sign-up stuck: missing ${signUp.missingFields.join(',') || 'nothing'}`));
   };
 
-  const handleSignUp = async () => {
-    if (!email.trim()) return setError({ field: 'emailAddress', message: REQUIRED });
-    if (!password) return setError({ field: 'password', message: REQUIRED });
-    const phoneE164 = phone.trim() ? toE164(phone) : undefined;
-    if (phoneE164 && !/^\+\d{8,15}$/.test(phoneE164)) {
-      return setError({ field: 'phoneNumber', message: 'رقم الهاتف غير صالح.' });
-    }
-    setError(null);
+  const handleSignUp = () =>
+    guarded(async () => {
+      if (!email.trim()) return setError({ field: 'emailAddress', message: REQUIRED });
+      if (!password) return setError({ field: 'password', message: REQUIRED });
+      const phoneE164 = phone.trim() ? toE164(phone) : undefined;
+      if (phoneE164 && !/^\+\d{8,15}$/.test(phoneE164)) {
+        return setError({ field: 'phoneNumber', message: 'رقم الهاتف غير صالح.' });
+      }
+      setError(null);
 
-    const { error: createError } = await signUp.create({
-      emailAddress: email.trim(),
-      password,
-      unsafeMetadata: phoneE164 ? { phone: phoneE164 } : undefined,
+      const { error: createError } = await signUp.create({
+        emailAddress: email.trim(),
+        password,
+        unsafeMetadata: phoneE164 ? { phone: phoneE164 } : undefined,
+      });
+      if (createError) return fail(createError);
+      await continueSignUp();
     });
-    if (createError) return fail(createError);
-    await continueSignUp();
-  };
 
-  const handleVerify = async (code: string) => {
-    setError(null);
-    const { error: verifyError } = await signUp.verifications.verifyEmailCode({ code });
-    if (verifyError) return fail(verifyError);
-    await continueSignUp();
-  };
+  const handleVerify = (code: string) =>
+    guarded(async () => {
+      setError(null);
+      const { error: verifyError } = await signUp.verifications.verifyEmailCode({ code });
+      if (verifyError) return fail(verifyError);
+      await continueSignUp();
+    });
 
   const handleResend = async () => {
     setError(null);

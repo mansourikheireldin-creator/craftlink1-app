@@ -25,7 +25,13 @@ export function CodeStep({
   backLabel?: string;
 }) {
   const [code, setCode] = useState('');
-  const submit = () => onVerify(code.trim());
+  const trimmed = code.trim();
+  const tooShort = trimmed.length < 6;
+  // Keyboard submit bypasses the button's disabled state, so both entrypoints share these guards.
+  const submit = () => {
+    if (loading || tooShort) return;
+    onVerify(trimmed);
+  };
 
   return (
     <View className="mt-4 gap-[11px]">
@@ -48,7 +54,7 @@ export function CodeStep({
         label="تحقق"
         onPress={submit}
         loading={loading}
-        disabled={code.trim().length < 6}
+        disabled={tooShort}
       />
 
       <View className="flex-row-reverse justify-between px-1">

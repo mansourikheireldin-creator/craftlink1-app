@@ -1,4 +1,5 @@
 import { useSSO } from '@clerk/expo';
+import * as Sentry from '@sentry/react-native';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
@@ -6,6 +7,8 @@ import { SocialAuthButton, type Provider } from '@/components/auth/social-auth-b
 import { toAuthError } from '@/lib/auth-errors';
 
 const STRATEGY = { google: 'oauth_google', apple: 'oauth_apple' } as const;
+const SECOND_FACTOR_UNSUPPORTED =
+  'هذا الحساب يتطلب التحقق بخطوتين، وهو غير متاح بعد عند الدخول عبر Google أو Apple. سجّل الدخول بالبريد الإلكتروني وكلمة المرور.';
 
 /**
  * "أو" divider plus the Apple / Google buttons, driven by Clerk's browser SSO (`useSSO`).
@@ -29,12 +32,19 @@ export function SocialAuthSection({
     onError(null);
     setBusy(provider);
     try {
-      const { createdSessionId, setActive, signUp } = await startSSOFlow({
+      const { createdSessionId, setActive, signIn, signUp } = await startSSOFlow({
         strategy: STRATEGY[provider],
       });
       if (createdSessionId && setActive) {
         // Route guards in the root layout move the user into the app once the session is active.
         await setActive({ session: createdSessionId });
+      } else if (signIn?.status === 'needs_second_factor' || signIn?.status === 'needs_client_trust') {
+        // The account has MFA (or this is a new device needing verification). The second-factor
+        // step isn't wired for SSO yet, so say so instead of treating it as a cancelled browser.
+        Sentry.captureMessage(`auth: SSO sign-in needs ${signIn.status}`, {
+          tags: { area: 'auth', screen: `${screen}:sso_${provider}` },
+        });
+        onError(SECOND_FACTOR_UNSUPPORTED);
       } else if (signUp?.status === 'missing_requirements') {
         // The instance requires a field the provider doesn't supply. Nothing is required beyond
         // what Google/Apple provide today, so this means the Clerk settings changed.
