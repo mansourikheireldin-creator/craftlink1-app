@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795360522025,
+      "tag": "0000_client_onboarding",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795537441169,
+      "tag": "0001_craftsman_onboarding",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795537463350,
+      "tag": "0002_seed_crafts_communes",
+      "breakpoints": true
+    }
+  ]
+}

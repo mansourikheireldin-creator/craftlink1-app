@@ -1,15 +1,12 @@
 import { defineConfig } from "drizzle-kit";
 
-// drizzle-kit does not load .env files itself; Node 21+ can.
-try {
-  process.loadEnvFile(".env.local");
-} catch {
-  // fall back to variables already in the environment
-}
-
+// drizzle-kit does not load .env.local by itself: run it with the variable set,
+// e.g. `node --env-file=.env.local node_modules/drizzle-kit/bin.cjs push`.
 export default defineConfig({
   schema: "./src/db/schema.ts",
   out: "./drizzle",
   dialect: "postgresql",
-  dbCredentials: { url: process.env.DATABASE_URL! },
+  dbCredentials: {
+    url: process.env.DATABASE_URL!,
+  },
 });

@@ -1,0 +1,139 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { validateCraftsmanProfile, type Catalog } from "./craftsman-validation";
+
+const catalog: Catalog = {
+  crafts: new Set(["plumber", "electrician", "painter", "other"]),
+  communes: new Set(["boumerdes", "thenia", "dellys"]),
+};
+// Noon UTC on 15 June 2026 is 15 June in Algiers.
+const NOW = new Date("2026-06-15T12:00:00Z");
+
+const valid = {
+  firstName: "كريم",
+  lastName: "بن علي",
+  birthDate: "1990-04-02",
+  birthPlace: "Dellys",
+  experienceYears: 8,
+  qualification: "certificate",
+  primaryCraft: "electrician",
+  specialties: ["plumber"],
+  otherCraftName: null,
+  mainCommune: "boumerdes",
+  servedCommunes: ["boumerdes", "thenia"],
+  workingHours: [
+    { weekday: 6, start: "08:00", end: "17:00" },
+    { weekday: 0, start: "08:00", end: "12:30" },
+  ],
+  availableNow: true,
+  bio: "  كهربائي منازل  ",
+};
+
+const run = (patch: Record<string, unknown>, now = NOW) =>
+  validateCraftsmanProfile({ ...valid, ...patch }, catalog, now);
+const codes = (r: ReturnType<typeof run>) => (r.ok ? [] : r.errors.map((e) => `${e.field}:${e.code}`));
+
+describe("validateCraftsmanProfile", () => {
+  it("accepts a complete adult profile and normalizes it", () => {
+    const r = run({});
+    assert.ok(r.ok);
+    assert.equal(r.value.bio, "كهربائي منازل");
+    assert.deepEqual(r.value.workingHours.map((h) => h.weekday), [0, 6]);
+    assert.equal(r.value.otherCraftName, null);
+  });
+
+  it("requires 18 on the Algerian calendar day, birthday included", () => {
+    assert.deepEqual(codes(run({ birthDate: "2008-06-16" })), ["birthDate:too_young"]);
+    assert.ok(run({ birthDate: "2008-06-15" }).ok);
+  });
+
+  it("treats a 29 February birthday as reached on 1 March in non-leap years", () => {
+    // Born 2008-02-29: 17 on 2026-02-28, 18 on 2026-03-01.
+    assert.deepEqual(codes(run({ birthDate: "2008-02-29" }, new Date("2026-02-28T12:00:00Z"))), [
+      "birthDate:too_young",
+    ]);
+    assert.ok(run({ birthDate: "2008-02-29" }, new Date("2026-03-01T12:00:00Z")).ok);
+  });
+
+  it("rejects future, impossible and missing birth dates", () => {
+    assert.deepEqual(codes(run({ birthDate: "2030-01-01" })), ["birthDate:future"]);
+    assert.deepEqual(codes(run({ birthDate: "2023-02-29" })), ["birthDate:invalid"]);
+    assert.deepEqual(codes(run({ birthDate: undefined })), ["birthDate:required"]);
+  });
+
+  it("validates experience and qualification", () => {
+    assert.deepEqual(codes(run({ experienceYears: -1 })), ["experienceYears:invalid"]);
+    assert.deepEqual(codes(run({ experienceYears: 2.5 })), ["experienceYears:invalid"]);
+    assert.deepEqual(codes(run({ experienceYears: 61 })), ["experienceYears:invalid"]);
+    assert.deepEqual(codes(run({ qualification: "diploma" })), ["qualification:invalid"]);
+    assert.ok(run({ experienceYears: 0, qualification: "experience_only" }).ok);
+  });
+
+  it("requires a known primary craft and drops it from the specialties", () => {
+    assert.deepEqual(codes(run({ primaryCraft: "" })), ["primaryCraft:required"]);
+    assert.deepEqual(codes(run({ primaryCraft: "astronaut" })), ["primaryCraft:not_found"]);
+    assert.deepEqual(codes(run({ specialties: ["ghost"] })), ["specialties:not_found"]);
+    const r = run({ specialties: ["electrician", "painter", "painter"] });
+    assert.ok(r.ok);
+    assert.deepEqual(r.value.specialties, ["painter"]);
+  });
+
+  it("needs a typed craft name exactly when 'other' is chosen", () => {
+    assert.deepEqual(codes(run({ primaryCraft: "other" })), ["otherCraftName:required"]);
+    assert.deepEqual(codes(run({ specialties: ["other"], otherCraftName: "  " })), ["otherCraftName:required"]);
+    assert.deepEqual(codes(run({ primaryCraft: "other", otherCraftName: "x1" })), ["otherCraftName:invalid"]);
+    const ok = run({ primaryCraft: "other", otherCraftName: "  صيانة   مسابح " });
+    assert.ok(ok.ok);
+    assert.equal(ok.value.otherCraftName, "صيانة مسابح");
+    // Ignored (not stored) when "other" isn't selected.
+    const ignored = run({ otherCraftName: "صيانة" });
+    assert.ok(ignored.ok);
+    assert.equal(ignored.value.otherCraftName, null);
+  });
+
+  it("always serves the main commune and rejects unknown ones", () => {
+    const r = run({ mainCommune: "dellys", servedCommunes: ["thenia"] });
+    assert.ok(r.ok);
+    assert.deepEqual(r.value.servedCommunes, ["dellys", "thenia"]);
+    const onlyMain = run({ servedCommunes: [] });
+    assert.ok(onlyMain.ok);
+    assert.deepEqual(onlyMain.value.servedCommunes, ["boumerdes"]);
+    assert.deepEqual(codes(run({ mainCommune: "paris" })), ["mainCommune:not_found"]);
+    assert.deepEqual(codes(run({ servedCommunes: ["paris"] })), ["servedCommunes:not_found"]);
+  });
+
+  it("requires at least one working day with an end after its start", () => {
+    assert.deepEqual(codes(run({ workingHours: [] })), ["workingHours:invalid"]);
+    assert.deepEqual(codes(run({ workingHours: undefined })), ["workingHours:required"]);
+    assert.deepEqual(codes(run({ workingHours: [{ weekday: 1, start: "17:00", end: "08:00" }] })), [
+      "workingHours:end_before_start",
+    ]);
+    assert.deepEqual(codes(run({ workingHours: [{ weekday: 1, start: "09:00", end: "09:00" }] })), [
+      "workingHours:end_before_start",
+    ]);
+    assert.deepEqual(codes(run({ workingHours: [{ weekday: 7, start: "08:00", end: "17:00" }] })), [
+      "workingHours:invalid",
+    ]);
+    assert.deepEqual(
+      codes(run({ workingHours: [{ weekday: 1, start: "08:00", end: "17:00" }, { weekday: 1, start: "09:00", end: "10:00" }] })),
+      ["workingHours:invalid"],
+    );
+    assert.deepEqual(codes(run({ workingHours: [{ weekday: 1, start: "8:00", end: "17:00" }] })), [
+      "workingHours:invalid",
+    ]);
+  });
+
+  it("keeps the bio optional and within 300 characters", () => {
+    assert.ok(run({ bio: null }).ok);
+    const empty = run({ bio: "   " });
+    assert.ok(empty.ok);
+    assert.equal(empty.value.bio, null);
+    assert.ok(run({ bio: "ب".repeat(300) }).ok);
+    assert.deepEqual(codes(run({ bio: "ب".repeat(301) })), ["bio:too_long"]);
+  });
+
+  it("rejects a non-object body", () => {
+    assert.deepEqual(codes(validateCraftsmanProfile([], catalog, NOW) as never), ["body:invalid_body"]);
+    assert.deepEqual(codes(validateCraftsmanProfile(null, catalog, NOW) as never), ["body:invalid_body"]);
+  });
+});
