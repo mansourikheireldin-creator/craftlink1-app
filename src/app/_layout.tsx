@@ -11,10 +11,12 @@ import * as Sentry from '@sentry/react-native';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 
 import '@/global.css';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { OnboardingGateFallback } from '@/components/onboarding/onboarding-gate-fallback';
+import { OnboardingProvider, useOnboarding } from '@/components/onboarding/onboarding-provider';
 
 Sentry.init({
   // The DSN is a public identifier for the Sentry project, safe to ship in the app bundle.
@@ -36,6 +38,7 @@ if (!publishableKey) {
 function RootNavigator() {
   const colorScheme = useColorScheme();
   const { isLoaded, isSignedIn, userId } = useAuth();
+  const { gate: onboardingGate, appRole, retry: retryOnboarding } = useOnboarding();
   const [fontsLoaded, fontError] = useFonts({
     Tajawal_400Regular,
     Tajawal_500Medium,
@@ -56,15 +59,45 @@ function RootNavigator() {
   // and Clerk has restored any saved session — otherwise sign-in flashes on every cold start.
   if ((!fontsLoaded && !fontError) || !isLoaded) return null;
 
+  // The web sign-in popup only hands the SSO result back to its opener; don't gate it.
+  const isAuthPopup = Platform.OS === 'web' && typeof window !== 'undefined' && !!window.opener;
+
+  // Signed in, but the server hasn't said yet whether onboarding is done (and there's no
+  // offline hint): show a spinner, or a retry screen if the API is unreachable.
+  if (isSignedIn && !isAuthPopup && (onboardingGate === 'loading' || onboardingGate === 'error')) {
+    return <OnboardingGateFallback gate={onboardingGate} onRetry={retryOnboarding} />;
+  }
+
+  const inApp = isSignedIn && onboardingGate === 'app';
+  // Each role has its own home; a completed craftsman never sees the client tabs, and vice versa.
+  const inCraftsmanApp = inApp && appRole === 'craftsman';
+  const inClientApp = inApp && appRole !== 'craftsman';
+  const inOnboarding = isSignedIn && onboardingGate === 'onboarding';
+  // Where any blocked route sends the user. Explicit targets: the (auth) group has no index
+  // screen, so its default anchor 404s.
+  const home = !isSignedIn
+    ? '/sign-in'
+    : inOnboarding
+      ? '/onboarding'
+      : inCraftsmanApp
+        ? '/craftsman'
+        : '/';
+
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <AnimatedSplashOverlay />
       <Stack screenOptions={{ headerShown: false }}>
-        {/* Explicit targets: the (auth) group has no index screen, so its default anchor 404s. */}
-        <Stack.Protected guard={isSignedIn} redirectTo="/sign-in">
+        <Stack.Protected guard={inClientApp} redirectTo={home}>
           <Stack.Screen name="(tabs)" />
         </Stack.Protected>
-        <Stack.Protected guard={!isSignedIn} redirectTo="/">
+        <Stack.Protected guard={inCraftsmanApp} redirectTo={home}>
+          <Stack.Screen name="craftsman" />
+        </Stack.Protected>
+        {/* Onboarding until the server reports it complete; can't be skipped by navigating. */}
+        <Stack.Protected guard={inOnboarding} redirectTo={home}>
+          <Stack.Screen name="onboarding" />
+        </Stack.Protected>
+        <Stack.Protected guard={!isSignedIn} redirectTo={home}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
         {/* Google/Apple redirect target — must stay reachable in both auth states. */}
@@ -77,7 +110,9 @@ function RootNavigator() {
 function RootLayout() {
   return (
     <ClerkProvider publishableKey={publishableKey!} tokenCache={tokenCache}>
-      <RootNavigator />
+      <OnboardingProvider>
+        <RootNavigator />
+      </OnboardingProvider>
     </ClerkProvider>
   );
 }
