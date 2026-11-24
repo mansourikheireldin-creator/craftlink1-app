@@ -1,21 +1,31 @@
 {
   "name": "craft",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
+  "private": true,
+  "description": "Craft monorepo: Expo mobile app (apps/mobile) and Next.js API (apps/api).",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mansourikheireldin-creator/craftlink1-app.git"
   },
-  "keywords": [],
-  "author": "",
   "license": "ISC",
-  "type": "commonjs",
-  "bugs": {
-    "url": "https://github.com/mansourikheireldin-creator/craftlink1-app/issues"
+  "scripts": {
+    "setup": "npm install && npm --prefix apps/api install && npm --prefix apps/mobile install",
+    "dev": "concurrently --kill-others-on-fail --names api,mobile --prefix-colors blue,magenta \"npm:dev:api\" \"npm:dev:mobile\"",
+    "dev:api": "npm --prefix apps/api run dev",
+    "predev:mobile": "npm run check:env",
+    "dev:mobile": "npm --prefix apps/mobile run start",
+    "build": "npm --prefix apps/api run build",
+    "typecheck": "npm run typecheck:api && npm run typecheck:mobile",
+    "typecheck:api": "npm --prefix apps/api run typecheck",
+    "typecheck:mobile": "npm --prefix apps/mobile run typecheck",
+    "test": "npm run test:api && npm run test:mobile",
+    "test:api": "npm --prefix apps/api test",
+    "test:mobile": "npm --prefix apps/mobile test",
+    "lint": "npm --prefix apps/mobile run lint",
+    "check:env": "node scripts/check-mobile-env.mjs",
+    "verify": "npm run check:env && npm run typecheck && npm run lint && npm test"
   },
-  "homepage": "https://github.com/mansourikheireldin-creator/craftlink1-app#readme"
+  "devDependencies": {
+    "concurrently": "10.0.7"
+  }
 }
