@@ -7,6 +7,8 @@ import { SocialAuthButton, type Provider } from '@/components/auth/social-auth-b
 import { toAuthError } from '@/lib/auth-errors';
 
 const STRATEGY = { google: 'oauth_google', apple: 'oauth_apple' } as const;
+const PROTECT_CHECK_BLOCKED =
+  'تعذّر التحقق من طلب إنشاء الحساب عبر Google. إذا كنت تستخدم VPN فأوقفه وحاول مجدداً، أو أنشئ حسابك بالبريد الإلكتروني.';
 const SECOND_FACTOR_UNSUPPORTED =
   'هذا الحساب يتطلب التحقق بخطوتين، وهو غير متاح بعد عند الدخول عبر Google أو Apple. سجّل الدخول بالبريد الإلكتروني وكلمة المرور.';
 
@@ -45,6 +47,17 @@ export function SocialAuthSection({
           tags: { area: 'auth', screen: `${screen}:sso_${provider}` },
         });
         onError(SECOND_FACTOR_UNSUPPORTED);
+      } else if (
+        signUp?.status === 'missing_requirements' &&
+        signUp.missingFields.includes('protect_check')
+      ) {
+        // Clerk's "Challenge suspicious sign-ups" bot check flagged this sign-up. For OAuth it
+        // must run on a web SSO callback page (<HandleSSOCallback />), which this flow (and
+        // native apps) can't show. Say what happened instead of a generic error.
+        Sentry.captureMessage('auth: SSO sign-up blocked by protect_check', {
+          tags: { area: 'auth', screen: `${screen}:sso_${provider}` },
+        });
+        onError(PROTECT_CHECK_BLOCKED);
       } else if (signUp?.status === 'missing_requirements') {
         // The instance requires a field the provider doesn't supply. Nothing is required beyond
         // what Google/Apple provide today, so this means the Clerk settings changed.

@@ -1,4 +1,4 @@
-import { useSignUp } from '@clerk/expo';
+import { useClerk, useSignUp } from '@clerk/expo';
 import * as Sentry from '@sentry/react-native';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -9,7 +9,8 @@ import { AuthTextField } from '@/components/auth/auth-text-field';
 import { CodeStep } from '@/components/auth/code-step';
 import { PrimaryButton } from '@/components/auth/primary-button';
 import { SocialAuthSection } from '@/components/auth/social-auth-section';
-import { errorFor, toAuthError, type AuthError } from '@/lib/auth-errors';
+import { clerkErrorCode, errorFor, toAuthError, type AuthError } from '@/lib/auth-errors';
+import { activateExistingSession } from '@/lib/auth-session';
 import { toE164 } from '@/lib/phone';
 
 const SCREEN = 'sign-up';
@@ -24,6 +25,7 @@ const REQUIRED = 'هذا الحقل مطلوب.';
  */
 export default function SignUpScreen() {
   const { signUp, fetchStatus } = useSignUp();
+  const clerk = useClerk();
 
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -50,7 +52,11 @@ export default function SignUpScreen() {
     }
   };
 
-  const fail = (err: unknown) => setError(toAuthError(err, SCREEN));
+  const fail = async (err: unknown) => {
+    // Already signed in on this device (e.g. Google finished elsewhere): continue with that session.
+    if (clerkErrorCode(err) === 'session_exists' && (await activateExistingSession(clerk, SCREEN))) return;
+    setError(toAuthError(err, SCREEN));
+  };
 
   const finish = async () => {
     const { error: finalizeError } = await signUp.finalize({

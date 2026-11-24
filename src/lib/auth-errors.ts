@@ -53,6 +53,11 @@ function details(error: unknown): {
   return {};
 }
 
+/** The Clerk error code (e.g. `session_exists`), if the error carries one. */
+export function clerkErrorCode(error: unknown): string | undefined {
+  return details(error).code;
+}
+
 function fieldFor(code: string | undefined, param: string | undefined): AuthField {
   if (param && PARAM_TO_FIELD[param]) return PARAM_TO_FIELD[param];
   if (!code) return 'form';
