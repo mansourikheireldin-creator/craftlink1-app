@@ -58,3 +58,6 @@ yarn-error.*
 .DS_Store
 Thumbs.db
 .claude/settings.local.json
+
+# ── Legacy backup of the old craftlink submodule (now apps/mobile). Delete after verification.
+/craftlink/

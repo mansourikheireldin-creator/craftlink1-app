@@ -1,0 +1,120 @@
+import { apiRequest } from '@/lib/api';
+
+/** Mirrors apps/api/src/lib/onboarding/state.ts. The server computes it; the app routes from it. */
+export type OnboardingStep = 'role' | 'client_profile' | 'safety_notice' | 'craftsman_profile' | 'complete';
+export type Role = 'client' | 'craftsman';
+
+export type CraftsmanSummary = {
+  firstName: string;
+  lastName: string;
+  primaryCraft: { slug: string; nameAr: string };
+  otherCraftName: string | null;
+  specialtiesCount: number;
+  mainCommune: { slug: string; nameAr: string };
+  servedCommunesCount: number;
+  workingDaysCount: number;
+  availableNow: boolean;
+};
+
+export type OnboardingState = {
+  role: Role | null;
+  step: OnboardingStep;
+  requiresSafetyNotice: boolean;
+  completedAt: string | null;
+  profile: {
+    firstName: string;
+    lastName: string;
+    birthDate: string;
+    publicPhone: string | null;
+    showPublicPhone: boolean;
+  } | null;
+  craftsman: CraftsmanSummary | null;
+};
+
+export type ClientProfileInput = {
+  firstName: string;
+  lastName: string;
+  /** YYYY-MM-DD */
+  birthDate: string;
+  /** National number typed after the +213 prefix, or null. */
+  publicPhone: string | null;
+  showPublicPhone: boolean;
+};
+
+/** Mirrors apps/api/src/lib/onboarding/craftsman-validation.ts (CraftsmanProfileInput). */
+export type CraftsmanProfileInput = {
+  firstName: string;
+  lastName: string;
+  birthDate: string;
+  birthPlace: string;
+  experienceYears: number;
+  qualification: 'certificate' | 'experience_only';
+  primaryCraft: string;
+  specialties: string[];
+  otherCraftName: string | null;
+  mainCommune: string;
+  servedCommunes: string[];
+  /** weekday as Date#getDay (0 = Sunday); times HH:MM. */
+  workingHours: { weekday: number; start: string; end: string }[];
+  availableNow: boolean;
+  bio: string | null;
+};
+
+export type CatalogCraft = { slug: string; nameAr: string; nameFr: string; nameEn: string };
+export type CatalogCommune = { slug: string; wilayaCode: number; nameAr: string; nameFr: string };
+export type Catalog = { crafts: CatalogCraft[]; communes: CatalogCommune[] };
+
+type StateResponse = { state: OnboardingState };
+
+export async function fetchOnboardingState(token: string | null) {
+  return (await apiRequest<StateResponse>('/api/onboarding', { token })).state;
+}
+
+export async function saveRole(token: string | null, role: Role) {
+  return (await apiRequest<StateResponse>('/api/onboarding/role', { token, method: 'PUT', body: { role } }))
+    .state;
+}
+
+export async function saveClientProfile(token: string | null, input: ClientProfileInput) {
+  return (
+    await apiRequest<StateResponse>('/api/onboarding/client-profile', {
+      token,
+      method: 'PUT',
+      body: input,
+    })
+  ).state;
+}
+
+export async function acknowledgeSafetyNotice(token: string | null) {
+  return (
+    await apiRequest<StateResponse>('/api/onboarding/safety-acknowledgement', {
+      token,
+      method: 'POST',
+      body: { acknowledged: true },
+    })
+  ).state;
+}
+
+export async function fetchCatalog(token: string | null) {
+  return apiRequest<Catalog>('/api/onboarding/catalog', { token });
+}
+
+export async function submitCraftsmanProfile(token: string | null, input: CraftsmanProfileInput) {
+  return (
+    await apiRequest<StateResponse>('/api/onboarding/craftsman-profile', {
+      token,
+      method: 'POST',
+      body: input,
+    })
+  ).state;
+}
+
+export async function saveAvailability(token: string | null, availableNow: boolean) {
+  return (
+    await apiRequest<StateResponse>('/api/craftsman/availability', {
+      token,
+      method: 'PUT',
+      body: { availableNow },
+    })
+  ).state;
+}
