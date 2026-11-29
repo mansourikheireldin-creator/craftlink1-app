@@ -2,7 +2,9 @@
  * Client for the Craft API (apps/api). Every call carries the Clerk session token; the server
  * derives the user from it. Never put secrets here: EXPO_PUBLIC_* values ship in the bundle.
  */
-const API_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/+$/, '');
+import { currentDevHost, resolveApiUrl } from './api-url';
+
+const API_URL = resolveApiUrl(process.env.EXPO_PUBLIC_API_URL, currentDevHost());
 const TIMEOUT_MS = 15_000;
 
 export type ApiFieldError = { field: string; code: string };
