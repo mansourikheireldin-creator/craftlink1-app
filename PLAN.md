@@ -2,60 +2,71 @@
 
 A two-sided mobile marketplace for Algeria (launching in **Boumerdès**). Clients find and hire craftsmen, and craftsmen find work. Clients pay craftsmen in cash, outside the app. Craftsman subscriptions and ads come later.
 
-**Stack:** Expo (React Native) mobile app · Next.js on Vercel (API, webhooks, admin panel) · Clerk (Google, Apple, email/phone + password) · Neon Postgres + Drizzle · Inngest · ImageKit · Sentry · EAS builds · pnpm monorepo
+**Stack:** Expo (React Native) mobile app · Next.js on Vercel (API, webhooks, admin panel) · Clerk (Google, Apple, email/phone + password) · Neon Postgres + Drizzle · Inngest · ImageKit · Sentry · EAS builds · npm monorepo
 **Languages:** Arabic (default, right-to-left), French, English
 **v1 goal:** a closed beta in Boumerdès, through TestFlight and Play internal testing
 
 Legend: `- [ ]` to do · `- [x]` done
+
+**Status (29 Nov 2026):** onboarding is built end to end except photos. The API runs on Vercel (`https://craftlink1-app.vercel.app`) against the Neon `dev` branch, and Clerk sign-ups sync to Neon through the webhook and Inngest. Next: photo uploads (ImageKit), then Phase 4.
 
 ---
 
 ## Phase 0: Setup and accounts
 - [x] Confirm current versions and docs: Expo SDK 58, `@clerk/expo` 4, Sentry React Native 8 (Drizzle, Neon driver, Inngest and ImageKit to confirm when they are added)
 - [ ] Check that Clerk can send SMS codes to Algeria (+213): support, cost and deliverability
-- [ ] Create the pnpm monorepo: `apps/mobile`, `apps/api`, `packages/shared` (types, validation, i18n keys). The mobile app currently lives on its own in `craftlink/`
+- [x] Create the monorepo: `apps/mobile` and `apps/api` (npm, each app keeps its own lockfile; root scripts run both)
+- [ ] `packages/shared` (types, validation, i18n keys)
 - [x] Set up TypeScript and ESLint for the mobile app (Prettier and a shared tsconfig still to do with the monorepo)
 - [x] Create the Clerk app and enable Google and Apple sign-in, plus email/phone with password
 - [ ] Facebook sign-in and phone sign-in with an SMS code: deferred, the current auth screen is final for now
 - [x] Create the Neon project (`DATABASE_URL` set)
-- [ ] Create Neon preview and prod branches
+- [x] Create Neon `dev` and `production` branches (the app and Vercel use `dev`)
+- [ ] Bring the `production` branch up to date with all migrations (it only has the first one)
 - [x] Create the Inngest, ImageKit and Sentry projects; all keys are in `.env`
-- [ ] Create the Vercel project for `apps/api` and the EAS project for `apps/mobile` (dev, preview and production profiles)
+- [x] Create the Vercel project for `apps/api` (`craftlink1-app`, deploys from `main`, Inngest integration, Clerk webhook)
+- [ ] Create the EAS project for `apps/mobile` (dev, preview and production profiles)
 - [x] Add `.env.example` (no secrets committed)
 - [ ] README with local setup steps
 
 ## Phase 1: Database and API foundation
-- [ ] Drizzle schema: `users`, `craftsman_profiles`, `crafts`, `craftsman_crafts` (with `custom_craft_name` for "Other"), `wilayas`, `communes`, `craftsman_service_communes`, `working_hours`, `media`
+- [x] Drizzle schema: `users`, `client_profiles`, `craftsman_profiles`, `crafts`, `craftsman_crafts` (with "Other"), `communes`, `craftsman_service_communes`, `craftsman_working_hours`
+- [ ] Drizzle schema: `media` (photos), and `wilayas` when more wilayas are added
 - [ ] Drizzle schema: `jobs` (with `offers_closed`), `offers`, `conversations`, `messages`, `job_completions`, `reviews`, `reports`, `blocks`, `banners`, `push_tokens`
 - [ ] Constraints and indexes: unique keys (Clerk ID, offer per job and craftsman, review per accepted offer, block pair), and foreign keys with sensible cascades
-- [ ] Migrations workflow (generate and migrate per Neon branch)
-- [ ] Seed data: Boumerdès wilaya and its communes, around 12 crafts with AR/FR/EN names and icons
-- [ ] API middleware that checks the Clerk login token and loads the current user
-- [ ] Shared validation schemas (zod) and a standard error format
+- [x] Migrations workflow (`drizzle-kit generate` → review → `migrate`; 3 migrations applied on `dev`)
+- [x] Seed data: 32 Boumerdès communes and 12 crafts
+- [x] API middleware that checks the Clerk login token and loads the current user (`requireClerkUserId` + `ensureUser`)
+- [x] Validation and a standard error format (hand-written validators with tests)
+- [ ] Move validation to shared zod schemas in `packages/shared`
 - [x] Clerk webhook: sync user created, updated and deleted events (via Inngest; updated is an upsert, deleted removes the `users` row)
 - [x] Inngest endpoint wired up in Next.js (`/api/inngest`, serving the three user sync functions)
 - [ ] Sentry in the API
 
 ## Phase 2: Mobile app shell
 - [x] Expo Router layout: `(auth)` stack and `(tabs)` with protected routes and an SSO callback route
-- [ ] Onboarding stack
+- [x] Onboarding stack
 - [ ] Translations (AR/FR/EN) with Arabic as the default, right-to-left layout, and a language switcher (auth screens are in Arabic only for now)
 - [x] Design tokens and base auth components (NativeWind, colors, Tajawal font)
 - [x] Clerk auth screens: one auth screen with sign-in, sign-up, forgot password, 2FA code step, and Google + Apple buttons
-- [ ] API client that sends the Clerk token, plus a data cache (React Query)
+- [x] API client that sends the Clerk token (in development it follows the dev server's host)
+- [ ] Data cache (React Query)
 - [x] Sentry in the mobile app (tagged with Clerk user ID only)
 - [ ] Register for Expo push notifications and save the token (`push_tokens`)
 
 ## Phase 3: Onboarding
-- [ ] "Are you a craftsman or looking for a craftsman?" screen
-- [ ] Client form: first name, last name, birth date (**15+**), optional public phone number
-- [ ] Craftsman form: first name, last name, birth date (**18+**), birth place, years of experience, certificate or experience only
-- [ ] Craft picker: primary craft plus specialties, and an **"Other"** option that shows a text field to type the craft
-- [ ] Craftsman service area: home commune and served communes (Boumerdès)
-- [ ] Craftsman working days and hours, and an "available now" toggle
-- [ ] Profile photo, bio and portfolio photos (signed uploads to ImageKit)
-- [ ] Server-side age checks (clients 15+, craftsmen 18+), with clear error messages in all 3 languages
-- [ ] Returning users skip onboarding; users who quit halfway resume where they left off
+- [x] "Are you a craftsman or looking for a craftsman?" screen
+- [x] Client form: first name, last name, birth date (**15+**), optional public phone number
+- [x] Craftsman form: first name, last name, birth date (**18+**), birth place, years of experience, certificate or experience only
+- [x] Craft picker: primary craft plus specialties, and an **"Other"** option that shows a text field to type the craft
+- [x] Craftsman service area: home commune and served communes (Boumerdès)
+- [x] Craftsman working days and hours, and an "available now" toggle
+- [x] Bio (up to 300 characters)
+- [ ] Profile photo and portfolio photos (signed uploads to ImageKit): code, tests and `dev` migration done; needs ImageKit keys in `apps/api/.env.local` and Vercel, then a real upload test
+- [x] Server-side age checks (clients 15+, craftsmen 18+), with tests
+- [ ] Age and validation error messages in French and English (Arabic only for now)
+- [x] Returning users skip onboarding; users who quit halfway resume where they left off
+- [ ] Full onboarding test on a phone against the Vercel API (client and craftsman paths)
 
 ## Phase 4: Home and directory
 - [ ] Home: banner carousel (by language and active dates) and a grid of craft categories
