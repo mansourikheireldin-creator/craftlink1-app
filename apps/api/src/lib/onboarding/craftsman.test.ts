@@ -132,6 +132,33 @@ describe("validateCraftsmanProfile", () => {
     assert.deepEqual(codes(run({ bio: "ب".repeat(301) })), ["bio:too_long"]);
   });
 
+  it("keeps photos optional and accepts ImageKit references", () => {
+    const none = run({});
+    assert.ok(none.ok);
+    assert.equal(none.value.photo, null);
+    assert.deepEqual(none.value.portfolio, []);
+
+    const photo = { fileId: "abc_123-XY", filePath: "/craftsmen/u1/me.jpg" };
+    const portfolio = [1, 2, 3].map((n) => ({ fileId: `f${n}`, filePath: `/craftsmen/u1/w${n}.jpg` }));
+    const r = run({ photo, portfolio });
+    assert.ok(r.ok);
+    assert.deepEqual(r.value.photo, photo);
+    assert.deepEqual(r.value.portfolio, portfolio);
+  });
+
+  it("rejects malformed, repeated or too many photos", () => {
+    assert.deepEqual(codes(run({ photo: "file:///me.jpg" })), ["photo:invalid"]);
+    assert.deepEqual(codes(run({ photo: { fileId: "../x", filePath: "/a.jpg" } })), ["photo:invalid"]);
+    assert.deepEqual(codes(run({ photo: { fileId: "ok", filePath: "no-slash.jpg" } })), ["photo:invalid"]);
+
+    const pic = (n: number) => ({ fileId: `f${n}`, filePath: `/craftsmen/u1/${n}.jpg` });
+    assert.deepEqual(codes(run({ portfolio: [1, 2, 3, 4, 5, 6, 7].map(pic) })), ["portfolio:too_many"]);
+    assert.deepEqual(codes(run({ portfolio: [pic(1), pic(1)] })), ["portfolio:invalid"]);
+    // The profile photo can't also be a portfolio photo.
+    assert.deepEqual(codes(run({ photo: pic(1), portfolio: [pic(1)] })), ["portfolio:invalid"]);
+    assert.deepEqual(codes(run({ portfolio: "nope" })), ["portfolio:invalid"]);
+  });
+
   it("rejects a non-object body", () => {
     assert.deepEqual(codes(validateCraftsmanProfile([], catalog, NOW) as never), ["body:invalid_body"]);
     assert.deepEqual(codes(validateCraftsmanProfile(null, catalog, NOW) as never), ["body:invalid_body"]);

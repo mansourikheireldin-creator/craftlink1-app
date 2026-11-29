@@ -1,8 +1,9 @@
+import { useAuth } from '@clerk/expo';
 import * as Sentry from '@sentry/react-native';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Platform, Pressable, Text, TextInput, View } from 'react-native';
 
 import { SectionLabel } from '@/components/onboarding/craftsman-controls';
@@ -26,6 +27,9 @@ import {
   validateProfileStep,
 } from '@/lib/onboarding/craftsman-form';
 import { describeSaveError } from '@/lib/onboarding/errors';
+import { type ImageRef, uploadImages, UploadError } from '@/lib/uploads';
+
+const UPLOAD_FAILED = 'تعذّر رفع الصور. تحقّق من اتصالك وحاول مرة أخرى، أو تخطَّ هذه الخطوة الآن.';
 
 const inputReset = Platform.select<object>({ web: { outlineStyle: 'none' }, default: {} });
 const COLUMNS = 3;
@@ -47,11 +51,15 @@ async function pickImages(limit: number): Promise<string[]> {
  * Step 6: optional professional profile — photo, bio (300 characters) and up to 6 portfolio
  * photos — then submits the whole craftsman onboarding to the server.
  *
- * Images: there is no secure upload endpoint yet, so picked photos stay in the on-device draft
- * (local URIs) and are NOT sent to the server. TODO(uploads): signed ImageKit uploads.
+ * Images: picked photos stay in the on-device draft as local URIs. On "continue" they are uploaded
+ * straight to ImageKit (signed by our API) and only their { fileId, filePath } is submitted.
+ * "Skip" submits without bio or photos.
  */
 export default function CraftsmanProfileScreen() {
   const { submitCraftsman, retry } = useOnboarding();
+  const { getToken } = useAuth();
+  /** Local URI → uploaded reference, so a retry after an error doesn't upload the same photo twice. */
+  const uploaded = useRef(new Map<string, ImageRef>());
   const { draft, hydrated, update, setServerErrors } = useCraftsmanDraft();
   const p = draft.profile;
   const [saving, setSaving] = useState<'continue' | 'skip' | null>(null);
@@ -94,10 +102,29 @@ export default function CraftsmanProfileScreen() {
     setBanner(null);
     try {
       const payload = toPayload(draft);
-      await submitCraftsman(mode === 'skip' ? { ...payload, bio: null } : payload);
+      if (mode === 'skip') {
+        await submitCraftsman({ ...payload, bio: null, photo: null, portfolio: [] });
+      } else {
+        const local = [...(p.photoUri ? [p.photoUri] : []), ...p.portfolio];
+        const pending = local.filter((uri) => !uploaded.current.has(uri));
+        const refs = await uploadImages(await getToken(), pending);
+        pending.forEach((uri, i) => uploaded.current.set(uri, refs[i]));
+        const refFor = (uri: string) => uploaded.current.get(uri)!;
+        await submitCraftsman({
+          ...payload,
+          photo: p.photoUri ? refFor(p.photoUri) : null,
+          portfolio: p.portfolio.map(refFor),
+        });
+      }
       router.replace('/onboarding/welcome');
     } catch (err) {
-      if (err instanceof ApiRequestError && err.status === 422 && err.fields.length) {
+      if (
+        err instanceof UploadError ||
+        (err instanceof ApiRequestError && (err.code === 'uploads_unavailable' || err.code === 'invalid_upload'))
+      ) {
+        // Photos stay in the draft: the user can retry, or skip and add them later.
+        setBanner(UPLOAD_FAILED);
+      } else if (err instanceof ApiRequestError && err.status === 422 && err.fields.length) {
         // Show each message on its field and go back to the first step with a problem.
         setServerErrors(Object.fromEntries(err.fields.map((f) => [f.field, serverMessage(f.field, f.code)])));
         router.push(STEP_ROUTES[stepForServerField(err.fields[0].field)]);

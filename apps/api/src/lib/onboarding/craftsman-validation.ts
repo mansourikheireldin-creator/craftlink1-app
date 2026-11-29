@@ -23,7 +23,13 @@ export type CraftsmanProfileInput = {
   workingHours: { weekday: number; start: string; end: string }[];
   availableNow: boolean;
   bio: string | null;
+  /** Already uploaded to ImageKit by the app; the route confirms ownership with ImageKit. */
+  photo: ImageRef | null;
+  /** At most MAX_PORTFOLIO, in display order, no repeats. */
+  portfolio: ImageRef[];
 };
+
+export type ImageRef = { fileId: string; filePath: string };
 
 export type CraftsmanField = keyof CraftsmanProfileInput | "body";
 export type CraftsmanFieldError = { field: CraftsmanField; code: string };
@@ -38,6 +44,18 @@ export type Catalog = { crafts: ReadonlySet<string>; communes: ReadonlySet<strin
 export const OTHER_CRAFT = "other";
 export const MAX_EXPERIENCE_YEARS = 60;
 export const BIO_MAX = 300;
+export const MAX_PORTFOLIO = 6;
+const FILE_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+const FILE_PATH_MAX = 512;
+
+/** An ImageKit reference ({ fileId, filePath }), or null when the shape is wrong. */
+function imageRef(value: unknown): ImageRef | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { fileId, filePath } = value as Record<string, unknown>;
+  if (typeof fileId !== "string" || !FILE_ID_PATTERN.test(fileId)) return null;
+  if (typeof filePath !== "string" || !filePath.startsWith("/") || filePath.length > FILE_PATH_MAX) return null;
+  return { fileId, filePath };
+}
 const PLACE_MAX = 60;
 const OTHER_CRAFT_MAX = 50;
 const MAX_SPECIALTIES = 11;
@@ -208,6 +226,32 @@ export function validateCraftsmanProfile(
     }
   }
 
+  let photo: ImageRef | null = null;
+  if (input.photo !== undefined && input.photo !== null) {
+    photo = imageRef(input.photo);
+    if (!photo) errors.push({ field: "photo", code: "invalid" });
+  }
+
+  const portfolio: ImageRef[] = [];
+  if (input.portfolio !== undefined && input.portfolio !== null) {
+    if (!Array.isArray(input.portfolio)) {
+      errors.push({ field: "portfolio", code: "invalid" });
+    } else if (input.portfolio.length > MAX_PORTFOLIO) {
+      errors.push({ field: "portfolio", code: "too_many" });
+    } else {
+      const seen = new Set<string>(photo ? [photo.fileId] : []);
+      for (const entry of input.portfolio as unknown[]) {
+        const ref = imageRef(entry);
+        if (!ref || seen.has(ref.fileId)) {
+          errors.push({ field: "portfolio", code: "invalid" });
+          break;
+        }
+        seen.add(ref.fileId);
+        portfolio.push(ref);
+      }
+    }
+  }
+
   if (errors.length > 0) return { ok: false, errors };
   return {
     ok: true,
@@ -226,6 +270,8 @@ export function validateCraftsmanProfile(
       workingHours: workingHours.sort((a, b) => a.weekday - b.weekday),
       availableNow: input.availableNow === true,
       bio,
+      photo,
+      portfolio,
     },
   };
 }

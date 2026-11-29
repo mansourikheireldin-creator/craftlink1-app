@@ -1,4 +1,5 @@
 import { apiRequest } from '@/lib/api';
+import type { ImageRef } from '@/lib/uploads';
 
 /** Mirrors apps/api/src/lib/onboarding/state.ts. The server computes it; the app routes from it. */
 export type OnboardingStep = 'role' | 'client_profile' | 'safety_notice' | 'craftsman_profile' | 'complete';
@@ -58,6 +59,9 @@ export type CraftsmanProfileInput = {
   workingHours: { weekday: number; start: string; end: string }[];
   availableNow: boolean;
   bio: string | null;
+  /** ImageKit references from uploadImages(); never local device URIs. */
+  photo?: ImageRef | null;
+  portfolio?: ImageRef[];
 };
 
 export type CatalogCraft = { slug: string; nameAr: string; nameFr: string; nameEn: string };

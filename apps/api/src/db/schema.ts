@@ -128,8 +128,9 @@ export const craftsmanProfiles = pgTable(
     /** "Available now" switch. Independent of the weekly working hours. */
     availableNow: boolean("available_now").notNull().default(false),
     bio: text("bio"),
-    // TODO(uploads): profile photo and portfolio references (ImageKit fileId + path) go in a
-    // media table once a signed-upload endpoint exists. Local device URIs are never stored.
+    /** Profile photo on ImageKit: both set or both null. Local device URIs are never stored. */
+    photoFileId: text("photo_file_id"),
+    photoPath: text("photo_path"),
     onboardingCompletedAt: timestamp("onboarding_completed_at", { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
@@ -144,7 +145,30 @@ export const craftsmanProfiles = pgTable(
       sql`${t.qualification} in ('certificate', 'experience_only')`,
     ),
     check("craftsman_profiles_bio_length", sql`${t.bio} is null or char_length(${t.bio}) <= 300`),
+    check(
+      "craftsman_profiles_photo_pair",
+      sql`(${t.photoFileId} is null) = (${t.photoPath} is null)`,
+    ),
     index("craftsman_profiles_main_commune_idx").on(t.mainCommuneSlug),
+  ],
+);
+
+/** Portfolio photos on ImageKit (fileId + path), in display order; at most 6 per profile. */
+export const craftsmanPortfolioPhotos = pgTable(
+  "craftsman_portfolio_photos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    profileId: uuid("profile_id")
+      .notNull()
+      .references(() => craftsmanProfiles.id, { onDelete: "cascade" }),
+    fileId: text("file_id").notNull().unique(),
+    filePath: text("file_path").notNull(),
+    position: smallint("position").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("craftsman_portfolio_photos_position_unique").on(t.profileId, t.position),
+    check("craftsman_portfolio_photos_position_range", sql`${t.position} between 0 and 5`),
   ],
 );
 

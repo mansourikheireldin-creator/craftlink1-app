@@ -3,12 +3,14 @@ import { db } from "@/db";
 import {
   clientProfiles,
   craftsmanCrafts,
+  craftsmanPortfolioPhotos,
   craftsmanProfiles,
   craftsmanServiceCommunes,
   craftsmanWorkingHours,
 } from "@/db/schema";
 import { requireClerkUserId } from "@/lib/auth";
 import { ApiError, handler, json, preflight, readJson } from "@/lib/http";
+import { verifyUserImage } from "@/lib/imagekit";
 import { loadCatalogSlugs } from "@/lib/onboarding/catalog";
 import { OTHER_CRAFT, validateCraftsmanProfile } from "@/lib/onboarding/craftsman-validation";
 import { loadOnboardingState } from "@/lib/onboarding/state";
@@ -50,8 +52,17 @@ export const POST = handler("POST /api/onboarding/craftsman-profile", async (req
     throw new ApiError(422, tooYoung ? "too_young" : "validation_failed", result.errors);
   }
   const v = result.value;
+
+  // Only files that ImageKit confirms are in this user's folder are saved.
+  const [photo, ...portfolio] = await Promise.all(
+    [v.photo, ...v.portfolio].map((img) => (img ? verifyUserImage(img, user.id) : null)),
+  );
+
   const profileId = crypto.randomUUID();
   const now = new Date();
+  const portfolioRows = portfolio.flatMap((img, position) =>
+    img ? [{ profileId, fileId: img.fileId, filePath: img.filePath, position }] : [],
+  );
 
   try {
     // neon-http runs a batch as a single transaction.
@@ -68,6 +79,8 @@ export const POST = handler("POST /api/onboarding/craftsman-profile", async (req
         mainCommuneSlug: v.mainCommune,
         availableNow: v.availableNow,
         bio: v.bio,
+        photoFileId: photo?.fileId ?? null,
+        photoPath: photo?.filePath ?? null,
         onboardingCompletedAt: now,
         createdAt: now,
         updatedAt: now,
@@ -86,6 +99,7 @@ export const POST = handler("POST /api/onboarding/craftsman-profile", async (req
       db.insert(craftsmanWorkingHours).values(
         v.workingHours.map((h) => ({ profileId, weekday: h.weekday, startsAt: h.start, endsAt: h.end })),
       ),
+      ...(portfolioRows.length ? [db.insert(craftsmanPortfolioPhotos).values(portfolioRows)] : []),
     ]);
   } catch (err) {
     // A concurrent submission won the unique user_id: report it like any repeat.
