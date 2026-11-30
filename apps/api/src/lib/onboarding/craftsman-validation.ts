@@ -98,6 +98,55 @@ function cleanBio(value: string): string | null {
   return cleaned || null;
 }
 
+/** The editable professional profile (Phase 5): replaces bio, photo and portfolio together. */
+export type ProfileEditInput = { bio: string | null; photo: ImageRef | null; portfolio: ImageRef[] };
+
+export function validateProfileEdit(
+  body: unknown,
+): { ok: true; value: ProfileEditInput } | { ok: false; errors: CraftsmanFieldError[] } {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return { ok: false, errors: [{ field: "body", code: "invalid_body" }] };
+  }
+  const input = body as Record<string, unknown>;
+  const errors: CraftsmanFieldError[] = [];
+
+  let bio: string | null = null;
+  if (input.bio !== undefined && input.bio !== null) {
+    if (typeof input.bio !== "string") errors.push({ field: "bio", code: "invalid" });
+    else {
+      bio = cleanBio(input.bio);
+      if (bio && [...bio].length > BIO_MAX) errors.push({ field: "bio", code: "too_long" });
+    }
+  }
+
+  let photo: ImageRef | null = null;
+  if (input.photo !== undefined && input.photo !== null) {
+    photo = imageRef(input.photo);
+    if (!photo) errors.push({ field: "photo", code: "invalid" });
+  }
+
+  const portfolio: ImageRef[] = [];
+  if (input.portfolio !== undefined && input.portfolio !== null) {
+    if (!Array.isArray(input.portfolio)) errors.push({ field: "portfolio", code: "invalid" });
+    else if (input.portfolio.length > MAX_PORTFOLIO) errors.push({ field: "portfolio", code: "too_many" });
+    else {
+      const seen = new Set<string>(photo ? [photo.fileId] : []);
+      for (const entry of input.portfolio as unknown[]) {
+        const ref = imageRef(entry);
+        if (!ref || seen.has(ref.fileId)) {
+          errors.push({ field: "portfolio", code: "invalid" });
+          break;
+        }
+        seen.add(ref.fileId);
+        portfolio.push(ref);
+      }
+    }
+  }
+
+  if (errors.length) return { ok: false, errors };
+  return { ok: true, value: { bio, photo, portfolio } };
+}
+
 export function validateCraftsmanProfile(
   body: unknown,
   catalog: Catalog,

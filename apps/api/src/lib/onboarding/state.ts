@@ -1,10 +1,11 @@
-import { count, eq } from "drizzle-orm";
+import { asc, count, eq } from "drizzle-orm";
 import { db } from "@/db";
 import {
   clientProfiles,
   communes,
   crafts,
   craftsmanCrafts,
+  craftsmanPortfolioPhotos,
   craftsmanProfiles,
   craftsmanServiceCommunes,
   craftsmanWorkingHours,
@@ -17,6 +18,8 @@ export type OnboardingStep = "role" | "client_profile" | "safety_notice" | "craf
 
 /** What the craftsman dashboard shows. Present only once craftsman onboarding is complete. */
 export type CraftsmanSummary = {
+  /** craftsman_profiles.id — the public profile is /api/craftsmen/:id. */
+  id: string;
   firstName: string;
   lastName: string;
   primaryCraft: { slug: string; nameAr: string };
@@ -27,6 +30,10 @@ export type CraftsmanSummary = {
   servedCommunesCount: number;
   workingDaysCount: number;
   availableNow: boolean;
+  /** Editable professional profile (Phase 5). */
+  bio: string | null;
+  photo: { fileId: string; filePath: string } | null;
+  portfolio: { fileId: string; filePath: string }[];
 };
 
 type LoadedCraftsman = CraftsmanSummary & { completedAt: Date };
@@ -103,6 +110,9 @@ export async function loadCraftsmanSummary(userId: string): Promise<LoadedCrafts
       firstName: craftsmanProfiles.firstName,
       lastName: craftsmanProfiles.lastName,
       availableNow: craftsmanProfiles.availableNow,
+      bio: craftsmanProfiles.bio,
+      photoFileId: craftsmanProfiles.photoFileId,
+      photoPath: craftsmanProfiles.photoPath,
       completedAt: craftsmanProfiles.onboardingCompletedAt,
       mainCommuneSlug: communes.slug,
       mainCommuneAr: communes.nameAr,
@@ -113,7 +123,7 @@ export async function loadCraftsmanSummary(userId: string): Promise<LoadedCrafts
     .limit(1);
   if (!row) return null;
 
-  const [craftRows, served, days] = await db.batch([
+  const [craftRows, served, days, photos] = await db.batch([
     db
       .select({
         slug: crafts.slug,
@@ -126,12 +136,21 @@ export async function loadCraftsmanSummary(userId: string): Promise<LoadedCrafts
       .where(eq(craftsmanCrafts.profileId, row.id)),
     db.select({ n: count() }).from(craftsmanServiceCommunes).where(eq(craftsmanServiceCommunes.profileId, row.id)),
     db.select({ n: count() }).from(craftsmanWorkingHours).where(eq(craftsmanWorkingHours.profileId, row.id)),
+    db
+      .select({ fileId: craftsmanPortfolioPhotos.fileId, filePath: craftsmanPortfolioPhotos.filePath })
+      .from(craftsmanPortfolioPhotos)
+      .where(eq(craftsmanPortfolioPhotos.profileId, row.id))
+      .orderBy(asc(craftsmanPortfolioPhotos.position)),
   ]);
 
   const primary = craftRows.find((c) => c.isPrimary) ?? craftRows[0];
   return {
+    id: row.id,
     firstName: row.firstName,
     lastName: row.lastName,
+    bio: row.bio,
+    photo: row.photoFileId && row.photoPath ? { fileId: row.photoFileId, filePath: row.photoPath } : null,
+    portfolio: photos,
     primaryCraft: { slug: primary?.slug ?? "other", nameAr: primary?.nameAr ?? "" },
     otherCraftName: craftRows.find((c) => c.customName)?.customName ?? null,
     specialtiesCount: craftRows.filter((c) => !c.isPrimary).length,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { validateCraftsmanProfile, type Catalog } from "./craftsman-validation";
+import { validateCraftsmanProfile, validateProfileEdit, type Catalog } from "./craftsman-validation";
 
 const catalog: Catalog = {
   crafts: new Set(["plumber", "electrician", "painter", "other"]),
@@ -157,6 +157,24 @@ describe("validateCraftsmanProfile", () => {
     // The profile photo can't also be a portfolio photo.
     assert.deepEqual(codes(run({ photo: pic(1), portfolio: [pic(1)] })), ["portfolio:invalid"]);
     assert.deepEqual(codes(run({ portfolio: "nope" })), ["portfolio:invalid"]);
+  });
+
+  it("validates a profile edit: optional fields, same bio and photo rules", () => {
+    const empty = validateProfileEdit({});
+    assert.ok(empty.ok);
+    assert.deepEqual(empty.value, { bio: null, photo: null, portfolio: [] });
+
+    const photo = { fileId: "p1", filePath: "/craftsmen/u1/me.jpg" };
+    const pics = [1, 2].map((n) => ({ fileId: `w${n}`, filePath: `/craftsmen/u1/w${n}.jpg` }));
+    const full = validateProfileEdit({ bio: "  كهربائي \r\n منازل ", photo, portfolio: pics });
+    assert.ok(full.ok);
+    assert.equal(full.value.bio, "كهربائي \n منازل");
+    assert.deepEqual(full.value.portfolio, pics);
+
+    const bad = validateProfileEdit({ bio: "ب".repeat(301), photo: "x", portfolio: [photo] });
+    assert.ok(!bad.ok);
+    assert.deepEqual(bad.errors.map((e) => `${e.field}:${e.code}`), ["bio:too_long", "photo:invalid"]);
+    assert.ok(!validateProfileEdit([]).ok);
   });
 
   it("rejects a non-object body", () => {
