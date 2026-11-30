@@ -23,7 +23,8 @@ export const MAX_LIMIT = 50;
 export const Q_MAX = 50;
 /** Deep paging isn't useful for a beta of a few dozen craftsmen and keeps queries cheap. */
 const MAX_OFFSET = 1000;
-const SLUG_PATTERN = /^[a-z0-9-]{1,64}$/;
+/** Catalog slugs are lowercase words joined by "_" or "-" (e.g. "appliance_repair"). */
+const SLUG_PATTERN = /^[a-z0-9_-]{1,64}$/;
 
 function slugParam(errors: FilterError[], field: "craft" | "commune", raw: string | null): string | null {
   if (raw === null || raw === "") return null;

@@ -29,6 +29,8 @@ describe("parseDirectoryFilters", () => {
     assert.equal(r.value.offset, 20);
     assert.equal((parse("available=true") as { value: { availableNow: boolean } }).value.availableNow, true);
     assert.equal((parse("available=0") as { value: { availableNow: boolean } }).value.availableNow, false);
+    // Real catalog slugs contain underscores.
+    assert.equal((parse("craft=appliance_repair") as { value: { craft: string } }).value.craft, "appliance_repair");
   });
 
   it("rejects malformed slugs, flags and paging", () => {

@@ -89,6 +89,8 @@ function RootNavigator() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Protected guard={inClientApp} redirectTo={home}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="search" />
+          <Stack.Screen name="craftsmen/[id]" />
         </Stack.Protected>
         <Stack.Protected guard={inCraftsmanApp} redirectTo={home}>
           <Stack.Screen name="craftsman" />
