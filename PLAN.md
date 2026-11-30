@@ -82,9 +82,12 @@ Legend: `- [ ]` to do · `- [x]` done
 - [ ] Check the new screens on a real phone (verified on web only so far)
 
 ## Phase 5: Account and mode switching
+- [x] Craftsman tabs (Home, Requests, Chats, More); Requests and Chats show "coming soon" until Phases 6–7
+- [x] Craftsman home: greeting, availability, profile-completeness card, preview of the public profile
+- [x] Edit the craftsman's photo, bio and portfolio (signed ImageKit uploads)
+- [ ] Edit craftsman communes, hours and crafts; edit client profile fields
 - [ ] One account can be both client and craftsman: "Become a craftsman" from settings
 - [ ] Switch between client and craftsman mode
-- [ ] Edit profile (client and craftsman fields, photos, communes, hours)
 - [ ] Show or hide the public phone number
 
 ## Phase 6: Job posts and offers

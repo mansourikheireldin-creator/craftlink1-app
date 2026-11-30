@@ -1,16 +1,15 @@
 import { Tabs, TabList, TabSlot, TabTrigger, type TabTriggerSlotProps } from 'expo-router/ui';
 import { type AndroidSymbol, SymbolView } from 'expo-symbols';
 import { Pressable, type PressableProps, Text, View } from 'react-native';
-// View is used for the selected-tab pill below.
 
-import { CLIENT_TABS } from '@/components/client-tabs';
+import type { AppTab } from '@/components/client-tabs';
 import { colors } from '@/constants/colors';
 
 /**
- * Client bottom tabs on web (native tabs don't exist there). Same tabs and order as the native
- * bar, from client-tabs.ts. Laid out right-to-left: Home sits on the right, as in the design.
+ * Bottom tabs on web (native tabs don't exist there). Same tabs and order as the native bar,
+ * from client-tabs.ts. Laid out right-to-left: Home sits on the right, as in the design.
  */
-export default function AppTabs() {
+export default function AppTabs({ tabs }: { tabs: readonly AppTab[] }) {
   return (
     <Tabs>
       <TabSlot style={{ flex: 1 }} />
@@ -25,7 +24,7 @@ export default function AppTabs() {
           paddingTop: 6,
           paddingBottom: 8,
         }}>
-        {CLIENT_TABS.map((tab) => (
+        {tabs.map((tab) => (
           <TabTrigger key={tab.name} name={tab.name} href={tab.href} asChild>
             <TabButton label={tab.label} icon={tab.md} />
           </TabTrigger>

@@ -90,10 +90,13 @@ function RootNavigator() {
         <Stack.Protected guard={inClientApp} redirectTo={home}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="search" />
-          <Stack.Screen name="craftsmen/[id]" />
         </Stack.Protected>
         <Stack.Protected guard={inCraftsmanApp} redirectTo={home}>
           <Stack.Screen name="craftsman" />
+        </Stack.Protected>
+        {/* Public craftsman profiles: clients browse them; craftsmen preview their own. */}
+        <Stack.Protected guard={inApp} redirectTo={home}>
+          <Stack.Screen name="craftsmen/[id]" />
         </Stack.Protected>
         {/* Onboarding until the server reports it complete; can't be skipped by navigating. */}
         <Stack.Protected guard={inOnboarding} redirectTo={home}>

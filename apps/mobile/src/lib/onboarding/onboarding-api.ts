@@ -6,6 +6,8 @@ export type OnboardingStep = 'role' | 'client_profile' | 'safety_notice' | 'craf
 export type Role = 'client' | 'craftsman';
 
 export type CraftsmanSummary = {
+  /** The public profile id (/craftsmen/[id]). */
+  id: string;
   firstName: string;
   lastName: string;
   primaryCraft: { slug: string; nameAr: string };
@@ -15,7 +17,13 @@ export type CraftsmanSummary = {
   servedCommunesCount: number;
   workingDaysCount: number;
   availableNow: boolean;
+  bio: string | null;
+  photo: ImageRef | null;
+  portfolio: ImageRef[];
 };
+
+/** The editable professional profile (PUT /api/craftsman/profile). */
+export type ProfessionalProfileInput = { bio: string | null; photo: ImageRef | null; portfolio: ImageRef[] };
 
 export type OnboardingState = {
   role: Role | null;
@@ -111,6 +119,10 @@ export async function submitCraftsmanProfile(token: string | null, input: Crafts
       body: input,
     })
   ).state;
+}
+
+export async function saveProfessionalProfile(token: string | null, input: ProfessionalProfileInput) {
+  return (await apiRequest<StateResponse>('/api/craftsman/profile', { token, method: 'PUT', body: input })).state;
 }
 
 export async function saveAvailability(token: string | null, availableNow: boolean) {

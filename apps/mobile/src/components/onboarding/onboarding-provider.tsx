@@ -8,11 +8,13 @@ import {
   fetchOnboardingState,
   saveAvailability,
   saveClientProfile,
+  saveProfessionalProfile,
   saveRole,
   submitCraftsmanProfile,
   type ClientProfileInput,
   type CraftsmanProfileInput,
   type OnboardingState,
+  type ProfessionalProfileInput,
   type Role,
 } from '@/lib/onboarding/onboarding-api';
 import {
@@ -43,6 +45,8 @@ type OnboardingContextValue = {
   acknowledgeSafety: () => Promise<OnboardingState>;
   submitCraftsman: (input: CraftsmanProfileInput) => Promise<OnboardingState>;
   setAvailability: (availableNow: boolean) => Promise<OnboardingState>;
+  /** Saves the craftsman's bio, photo and portfolio (Phase 5). */
+  saveProfessional: (input: ProfessionalProfileInput) => Promise<OnboardingState>;
   /** Leaves the success screen; the root layout's guards then open the role's home. */
   finishWelcome: () => void;
 };
@@ -161,6 +165,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     acknowledgeSafety: async () => apply(await acknowledgeSafetyNotice(await getToken())),
     submitCraftsman: async (input) => apply(await submitCraftsmanProfile(await getToken(), input)),
     setAvailability: async (availableNow) => apply(await saveAvailability(await getToken(), availableNow)),
+    saveProfessional: async (input) => apply(await saveProfessionalProfile(await getToken(), input)),
     finishWelcome: () => {
       if (userId) patch(userId, { showWelcome: false });
     },
