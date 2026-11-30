@@ -69,12 +69,17 @@ Legend: `- [ ]` to do · `- [x]` done
 - [ ] Full onboarding test on a phone against the Vercel API (client and craftsman paths)
 
 ## Phase 4: Home and directory
-- [ ] Home: banner carousel (by language and active dates) and a grid of craft categories
-- [ ] Category → list of craftsmen with filters (commune, verified, available now), sorted by rating
-- [ ] Search by name or craft, including "Other" craft names
-- [ ] Craftsman profile page: photo, bio, crafts, experience, verified badge, portfolio, rating and reviews, area, hours, public phone if shared
-- [ ] "Start chat" button on the profile
-- [ ] Empty, loading and error states
+- [x] Client tabs: Home, Requests, Favorites, Notifications, Account (the three middle tabs show "coming soon" until their phases)
+- [x] Home: hero, search, grid of craft categories, and "craftsmen in Boumerdès" (available now first, then newest)
+- [ ] Home banner carousel (by language and active dates): needs the admin panel (Phase 11)
+- [x] Category / search screen: craft, commune and "available now" filters; available first, then newest
+- [ ] Sort by rating and the "verified" filter: need reviews (Phase 8) and verification (Phase 9)
+- [x] Search by name or craft (AR/FR/EN), including "Other" craft names
+- [x] Craftsman profile page: photo, bio, crafts, experience, qualification, portfolio, area, hours
+- [ ] Profile: verified badge, rating and reviews, public phone if shared
+- [ ] "Start chat" / "Request service" buttons work (shown disabled until Phases 6–7)
+- [x] Empty, loading and error states
+- [ ] Check the new screens on a real phone (verified on web only so far)
 
 ## Phase 5: Account and mode switching
 - [ ] One account can be both client and craftsman: "Become a craftsman" from settings
