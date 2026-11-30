@@ -1,0 +1,46 @@
+# Runs the same checks as `npm run verify` on every push and pull request:
+# mobile env guard, typecheck (API + mobile), mobile lint, and all tests.
+# Needs no secrets: nothing here talks to Neon, Clerk, ImageKit or Inngest.
+#
+# Note: Vercel deploys `main` on push independently of this workflow. To keep a broken
+# change from going live, work on a branch, open a pull request, and merge once this is green.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/api/package-lock.json
+            apps/mobile/package-lock.json
+
+      # No npm workspaces: each package installs from its own lockfile.
+      - name: Install root
+        run: npm ci --no-audit --no-fund
+      - name: Install API
+        run: npm ci --prefix apps/api --no-audit --no-fund
+      - name: Install mobile
+        run: npm ci --prefix apps/mobile --no-audit --no-fund
+
+      - name: Verify (env guard, typecheck, lint, tests)
+        run: npm run verify
