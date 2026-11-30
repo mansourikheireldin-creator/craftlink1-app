@@ -52,11 +52,14 @@ export async function readJson(req: Request): Promise<unknown> {
   }
 }
 
-/** Wraps a route handler: maps ApiError to its response and logs anything else without PII. */
-export function handler(route: string, fn: (req: Request) => Promise<Response>) {
-  return async (req: Request): Promise<Response> => {
+/**
+ * Wraps a route handler: maps ApiError to its response and logs anything else without PII.
+ * Dynamic routes receive Next's route context (`await ctx.params`) as the second argument.
+ */
+export function handler<Ctx = unknown>(route: string, fn: (req: Request, ctx: Ctx) => Promise<Response>) {
+  return async (req: Request, ctx: Ctx): Promise<Response> => {
     try {
-      return await fn(req);
+      return await fn(req, ctx);
     } catch (err) {
       if (err instanceof ApiError) {
         return json(req, { error: { code: err.code, fields: err.fields } }, err.status);
