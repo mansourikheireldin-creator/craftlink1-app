@@ -1,3 +1,5 @@
+import * as Sentry from '@sentry/react-native';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Platform } from 'react-native';
 
 import { apiRequest } from '@/lib/api';
@@ -6,10 +8,18 @@ import { apiRequest } from '@/lib/api';
  * Photo uploads: the API signs short-lived parameters (one token per file), the device uploads
  * straight to ImageKit, and only the returned { fileId, filePath } goes back to our API. The
  * ImageKit private key never reaches the app.
+ *
+ * Phone photos are several megabytes; over mobile data a batch of them timed out before
+ * reaching ImageKit. So on iOS/Android each photo is first downscaled (longest side
+ * MAX_SIDE px) and re-encoded as JPEG, and at most UPLOAD_CONCURRENCY upload at once.
  */
 
 const UPLOAD_URL = 'https://upload.imagekit.io/api/v1/files/upload';
-const UPLOAD_TIMEOUT_MS = 60_000;
+const UPLOAD_TIMEOUT_MS = 90_000;
+const UPLOAD_CONCURRENCY = 2;
+/** Longest side after downscaling: sharp on any phone screen, a few hundred KB as JPEG. */
+const MAX_SIDE = 1600;
+const JPEG_QUALITY = 0.7;
 
 export type ImageRef = { fileId: string; filePath: string };
 
@@ -21,21 +31,42 @@ type UploadAuthResponse = {
 };
 
 /** A photo could not be sent to ImageKit (network, timeout or a rejected file). */
-export class UploadError extends Error {}
-
-function fileNameFor(uri: string, index: number): string {
-  const ext = uri.split('?')[0].match(/\.(jpe?g|png|webp|heic|heif)$/i)?.[1]?.toLowerCase() ?? 'jpg';
-  return `photo-${Date.now()}-${index}.${ext === 'jpeg' ? 'jpg' : ext}`;
+export class UploadError extends Error {
+  constructor(
+    message: string,
+    /** ImageKit's HTTP status, or null when the request never got an answer. */
+    readonly status: number | null = null,
+  ) {
+    super(message);
+  }
 }
 
-async function appendFile(form: FormData, uri: string, name: string) {
+/**
+ * Downscales and re-encodes a picked photo on iOS/Android. Small photos keep their size;
+ * web uploads go as picked (the browser already holds the file).
+ */
+async function prepareImage(uri: string): Promise<{ uri: string; type: string; ext: string }> {
+  if (Platform.OS === 'web') return { uri, type: 'image/jpeg', ext: 'jpg' };
+  const original = await ImageManipulator.manipulate(uri).renderAsync();
+  const longest = Math.max(original.width, original.height);
+  const image =
+    longest > MAX_SIDE
+      ? await ImageManipulator.manipulate(uri)
+          .resize(original.width >= original.height ? { width: MAX_SIDE } : { height: MAX_SIDE })
+          .renderAsync()
+      : original;
+  const saved = await image.saveAsync({ compress: JPEG_QUALITY, format: SaveFormat.JPEG });
+  return { uri: saved.uri, type: 'image/jpeg', ext: 'jpg' };
+}
+
+async function appendFile(form: FormData, file: { uri: string; type: string }, name: string) {
   if (Platform.OS === 'web') {
     // On web the picker returns a blob: or data: URI that has to be read into a Blob first.
-    const blob = await (await fetch(uri)).blob();
+    const blob = await (await fetch(file.uri)).blob();
     form.append('file', blob, name);
   } else {
-    // React Native's FormData streams the file from its local URI.
-    form.append('file', { uri, name, type: 'image/jpeg' } as unknown as Blob);
+    // Expo's FormData streams the file from its local URI.
+    form.append('file', { uri: file.uri, name, type: file.type } as unknown as Blob);
   }
 }
 
@@ -45,9 +76,10 @@ async function uploadOne(
   auth: UploadAuthResponse,
   signed: UploadAuthResponse['uploads'][number],
 ): Promise<ImageRef> {
-  const name = fileNameFor(uri, index);
+  const file = await prepareImage(uri);
+  const name = `photo-${Date.now()}-${index}.${file.ext}`;
   const form = new FormData();
-  await appendFile(form, uri, name);
+  await appendFile(form, file, name);
   form.append('fileName', name);
   form.append('folder', auth.folder);
   form.append('useUniqueFileName', 'true');
@@ -60,19 +92,46 @@ async function uploadOne(
   const timer = setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS);
   try {
     const res = await fetch(UPLOAD_URL, { method: 'POST', body: form, signal: controller.signal });
-    const data = (await res.json().catch(() => null)) as Partial<ImageRef> | null;
-    if (!res.ok || !data?.fileId || !data.filePath) throw new UploadError(`upload failed (${res.status})`);
+    const data = (await res.json().catch(() => null)) as (Partial<ImageRef> & { message?: string }) | null;
+    if (!res.ok || !data?.fileId || !data.filePath) {
+      throw new UploadError(`ImageKit upload failed (${res.status}): ${data?.message ?? 'no details'}`, res.status);
+    }
     return { fileId: data.fileId, filePath: data.filePath };
   } catch (err) {
-    throw err instanceof UploadError ? err : new UploadError(err instanceof Error ? err.message : 'upload failed');
+    if (err instanceof UploadError) throw err;
+    const reason = controller.signal.aborted ? 'timed out' : err instanceof Error ? err.message : 'network error';
+    throw new UploadError(`ImageKit upload ${reason}`);
   } finally {
     clearTimeout(timer);
   }
 }
 
-/** Uploads local images in parallel and returns their ImageKit references in the same order. */
+/** Runs `work` over the items with at most `limit` in flight, keeping results in order. */
+async function mapLimit<T, R>(items: T[], limit: number, work: (item: T, index: number) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await work(items[i], i);
+    }
+  });
+  await Promise.all(runners);
+  return results;
+}
+
+/** Uploads local images (at most two at a time) and returns their ImageKit references in order. */
 export async function uploadImages(token: string | null, uris: string[]): Promise<ImageRef[]> {
   if (uris.length === 0) return [];
   const auth = await apiRequest<UploadAuthResponse>(`/api/uploads/imagekit-auth?count=${uris.length}`, { token });
-  return Promise.all(uris.map((uri, i) => uploadOne(uri, i, auth, auth.uploads[i])));
+  try {
+    return await mapLimit(uris, UPLOAD_CONCURRENCY, (uri, i) => uploadOne(uri, i, auth, auth.uploads[i]));
+  } catch (err) {
+    // Status and reason only — never the file, token or signature.
+    Sentry.captureException(err, {
+      tags: { area: 'uploads', status: err instanceof UploadError ? String(err.status ?? 'none') : 'unknown' },
+      extra: { count: uris.length },
+    });
+    throw err;
+  }
 }

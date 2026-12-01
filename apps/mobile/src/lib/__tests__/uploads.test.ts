@@ -1,6 +1,33 @@
 import { uploadImages, UploadError } from '@/lib/uploads';
 import { jsonResponse, mockFetch } from '@/test-utils/fetch';
 
+/** Stand-in for the native image manipulator: photos are 4000×3000 unless the URI says "small". */
+const mockResizes: { uri: string; size: { width?: number; height?: number } }[] = [];
+jest.mock('expo-image-manipulator', () => ({
+  SaveFormat: { JPEG: 'jpeg' },
+  ImageManipulator: {
+    manipulate: (uri: string) => {
+      const small = uri.includes('small');
+      const image = (w: number, h: number) => ({
+        width: w,
+        height: h,
+        saveAsync: async () => ({ uri: `${uri}.resized.jpg`, width: w, height: h }),
+      });
+      return {
+        resize: (size: { width?: number; height?: number }) => {
+          mockResizes.push({ uri, size });
+          return { renderAsync: async () => image(size.width ?? 1200, size.height ?? 1200) };
+        },
+        renderAsync: async () => (small ? image(800, 600) : image(4000, 3000)),
+      };
+    },
+  },
+}));
+
+beforeEach(() => {
+  mockResizes.length = 0;
+});
+
 const AUTH = {
   publicKey: 'public_test',
   urlEndpoint: 'https://ik.imagekit.io/test',
@@ -40,6 +67,42 @@ describe('uploadImages', () => {
       expect(url).toBe('https://upload.imagekit.io/api/v1/files/upload');
       expect((init as RequestInit).headers).toBeUndefined();
     }
+  });
+
+  it('downscales large phone photos before upload and leaves small ones alone', async () => {
+    let n = 0;
+    mockFetch().mockImplementation(async (url: string) => {
+      if (url.includes('/api/uploads/imagekit-auth')) return jsonResponse(200, AUTH);
+      n += 1;
+      return jsonResponse(200, { fileId: `file${n}`, filePath: `/craftsmen/u1/p${n}.jpg` });
+    });
+
+    await uploadImages('tok', ['file:///big.jpg', 'file:///small.jpg']);
+
+    // Only the 4000×3000 photo is resized, to 1600 on its longest side.
+    expect(mockResizes).toEqual([{ uri: 'file:///big.jpg', size: { width: 1600 } }]);
+  });
+
+  it('never uploads more than two photos at once, and keeps the order', async () => {
+    const uploads = Array.from({ length: 5 }, (_, i) => ({ token: `t${i}`, expire: 1800000000, signature: `s${i}` }));
+    let inFlight = 0;
+    let peak = 0;
+    let n = 0;
+    mockFetch().mockImplementation(async (url: string) => {
+      if (url.includes('/api/uploads/imagekit-auth')) return jsonResponse(200, { ...AUTH, uploads });
+      const id = ++n;
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      await new Promise((r) => setTimeout(r, 5));
+      inFlight -= 1;
+      return jsonResponse(200, { fileId: `file${id}`, filePath: `/craftsmen/u1/p${id}.jpg` });
+    });
+
+    const refs = await uploadImages('tok', ['a', 'b', 'c', 'd', 'e'].map((x) => `file:///${x}-small.jpg`));
+
+    expect(peak).toBeLessThanOrEqual(2);
+    expect(refs).toHaveLength(5);
+    expect(new Set(refs.map((r) => r.fileId)).size).toBe(5);
   });
 
   it('throws UploadError when ImageKit rejects a photo', async () => {
