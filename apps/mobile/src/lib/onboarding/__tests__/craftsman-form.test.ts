@@ -1,10 +1,13 @@
 import {
   EMPTY_DRAFT,
   firstIncompleteStep,
+  hoursFromSaved,
   MESSAGES,
   serverMessage,
   stepForServerField,
+  toAreaHoursPayload,
   toPayload,
+  toWorkingHours,
   validateArea,
   validateCrafts,
   validateHours,
@@ -124,5 +127,34 @@ describe('submission payload', () => {
     const d = completeDraft();
     d.profile.bio = '   ';
     expect(toPayload(d).bio).toBeNull();
+  });
+});
+
+describe('editing area and hours after onboarding', () => {
+  it('turns saved hours into the editor draft and back without changes', () => {
+    const same = [
+      { weekday: 0, start: '08:00', end: '16:00' },
+      { weekday: 6, start: '08:00', end: '16:00' },
+    ];
+    const draft = hoursFromSaved(same, true);
+    expect(draft).toMatchObject({ days: [0, 6], sameHours: true, common: { start: '08:00', end: '16:00' }, availableNow: true });
+    expect(toWorkingHours(draft)).toEqual(same);
+
+    const mixed = [
+      { weekday: 1, start: '09:00', end: '12:00' },
+      { weekday: 3, start: '14:00', end: '18:00' },
+    ];
+    const mixedDraft = hoursFromSaved(mixed, false);
+    expect(mixedDraft.sameHours).toBe(false);
+    expect(toWorkingHours(mixedDraft)).toEqual(mixed);
+  });
+
+  it('sorts days numerically and always serves the main commune', () => {
+    const hours = { ...hoursFromSaved([], false), days: [6, 2, 0] };
+    expect(toWorkingHours(hours).map((h) => h.weekday)).toEqual([0, 2, 6]);
+    expect(toAreaHoursPayload({ mainCommune: 'dellys', served: ['thenia'] }, hours).servedCommunes).toEqual([
+      'dellys',
+      'thenia',
+    ]);
   });
 });

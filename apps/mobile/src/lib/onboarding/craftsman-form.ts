@@ -3,7 +3,7 @@
  * (apps/api/src/lib/onboarding/craftsman-validation.ts) for instant feedback; the server re-checks
  * everything when the flow is submitted.
  */
-import type { CraftsmanProfileInput } from './onboarding-api';
+import type { AreaHoursInput, CraftsmanProfileInput, WorkingHour } from './onboarding-api';
 import { ageOn, MESSAGES as CLIENT_MESSAGES, NAME_PATTERN, toIsoDate } from './profile-form';
 
 export const MIN_CRAFTSMAN_AGE = 18;
@@ -271,9 +271,35 @@ export function toPayload(d: CraftsmanDraft): CraftsmanProfileInput {
     otherCraftName: needsOtherName(d.crafts) ? clean(d.crafts.otherName) : null,
     mainCommune: main,
     servedCommunes: served.filter(Boolean),
-    // Only the selected days are sent, so a day off never keeps a time range.
-    workingHours: [...d.hours.days].sort().map((weekday) => ({ weekday, ...rangeFor(d.hours, weekday) })),
+    workingHours: toWorkingHours(d.hours),
     availableNow: d.hours.availableNow,
     bio: bio || null,
   };
+}
+
+// ---------- Editing after onboarding (Phase 5) ----------
+
+/** Only the selected days are sent, so a day off never keeps a time range. */
+export function toWorkingHours(hours: CraftsmanDraft['hours']): WorkingHour[] {
+  return [...hours.days].sort((a, b) => a - b).map((weekday) => ({ weekday, ...rangeFor(hours, weekday) }));
+}
+
+/** Saved hours → the editor's draft. "Same hours" is on when every day has the same range. */
+export function hoursFromSaved(saved: WorkingHour[], availableNow: boolean): CraftsmanDraft['hours'] {
+  const first = saved[0];
+  const same = !first || saved.every((h) => h.start === first.start && h.end === first.end);
+  return {
+    days: saved.map((h) => h.weekday),
+    sameHours: same,
+    common: first ? { start: first.start, end: first.end } : DEFAULT_RANGE,
+    perDay: same ? {} : Object.fromEntries(saved.map((h) => [String(h.weekday), { start: h.start, end: h.end }])),
+    availableNow,
+  };
+}
+
+/** The PUT /api/craftsman/area-hours body. Served communes always include the main commune. */
+export function toAreaHoursPayload(area: CraftsmanDraft['area'], hours: CraftsmanDraft['hours']): AreaHoursInput {
+  const main = area.mainCommune ?? '';
+  const served = area.served.includes(main) ? area.served : [main, ...area.served];
+  return { mainCommune: main, servedCommunes: served.filter(Boolean), workingHours: toWorkingHours(hours) };
 }

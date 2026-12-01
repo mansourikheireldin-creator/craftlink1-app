@@ -1,4 +1,4 @@
-import { asc, count, eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import {
   clientProfiles,
@@ -29,6 +29,10 @@ export type CraftsmanSummary = {
   mainCommune: { slug: string; nameAr: string };
   servedCommunesCount: number;
   workingDaysCount: number;
+  /** Served commune slugs (always includes the main commune), for the area/hours editor. */
+  servedCommunes: string[];
+  /** One entry per working day, sorted by weekday (0 = Sunday); times are HH:MM. */
+  workingHours: { weekday: number; start: string; end: string }[];
   availableNow: boolean;
   /** Editable professional profile (Phase 5). */
   bio: string | null;
@@ -134,8 +138,19 @@ export async function loadCraftsmanSummary(userId: string): Promise<LoadedCrafts
       .from(craftsmanCrafts)
       .innerJoin(crafts, eq(crafts.slug, craftsmanCrafts.craftSlug))
       .where(eq(craftsmanCrafts.profileId, row.id)),
-    db.select({ n: count() }).from(craftsmanServiceCommunes).where(eq(craftsmanServiceCommunes.profileId, row.id)),
-    db.select({ n: count() }).from(craftsmanWorkingHours).where(eq(craftsmanWorkingHours.profileId, row.id)),
+    db
+      .select({ slug: craftsmanServiceCommunes.communeSlug })
+      .from(craftsmanServiceCommunes)
+      .where(eq(craftsmanServiceCommunes.profileId, row.id)),
+    db
+      .select({
+        weekday: craftsmanWorkingHours.weekday,
+        start: craftsmanWorkingHours.startsAt,
+        end: craftsmanWorkingHours.endsAt,
+      })
+      .from(craftsmanWorkingHours)
+      .where(eq(craftsmanWorkingHours.profileId, row.id))
+      .orderBy(asc(craftsmanWorkingHours.weekday)),
     db
       .select({ fileId: craftsmanPortfolioPhotos.fileId, filePath: craftsmanPortfolioPhotos.filePath })
       .from(craftsmanPortfolioPhotos)
@@ -155,8 +170,11 @@ export async function loadCraftsmanSummary(userId: string): Promise<LoadedCrafts
     otherCraftName: craftRows.find((c) => c.customName)?.customName ?? null,
     specialtiesCount: craftRows.filter((c) => !c.isPrimary).length,
     mainCommune: { slug: row.mainCommuneSlug, nameAr: row.mainCommuneAr },
-    servedCommunesCount: served[0]?.n ?? 0,
-    workingDaysCount: days[0]?.n ?? 0,
+    servedCommunesCount: served.length,
+    workingDaysCount: days.length,
+    servedCommunes: served.map((s) => s.slug),
+    // Postgres `time` comes back as HH:MM:SS; the app works in HH:MM.
+    workingHours: days.map((d) => ({ weekday: d.weekday, start: d.start.slice(0, 5), end: d.end.slice(0, 5) })),
     availableNow: row.availableNow,
     completedAt: row.completedAt,
   };

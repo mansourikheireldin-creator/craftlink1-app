@@ -6,11 +6,13 @@ import { NetworkError } from '@/lib/api';
 import {
   acknowledgeSafetyNotice,
   fetchOnboardingState,
+  saveAreaHours,
   saveAvailability,
   saveClientProfile,
   saveProfessionalProfile,
   saveRole,
   submitCraftsmanProfile,
+  type AreaHoursInput,
   type ClientProfileInput,
   type CraftsmanProfileInput,
   type OnboardingState,
@@ -47,6 +49,8 @@ type OnboardingContextValue = {
   setAvailability: (availableNow: boolean) => Promise<OnboardingState>;
   /** Saves the craftsman's bio, photo and portfolio (Phase 5). */
   saveProfessional: (input: ProfessionalProfileInput) => Promise<OnboardingState>;
+  /** Saves the craftsman's main commune, served communes and working hours (Phase 5). */
+  saveAreaHours: (input: AreaHoursInput) => Promise<OnboardingState>;
   /** Leaves the success screen; the root layout's guards then open the role's home. */
   finishWelcome: () => void;
 };
@@ -166,6 +170,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     submitCraftsman: async (input) => apply(await submitCraftsmanProfile(await getToken(), input)),
     setAvailability: async (availableNow) => apply(await saveAvailability(await getToken(), availableNow)),
     saveProfessional: async (input) => apply(await saveProfessionalProfile(await getToken(), input)),
+    saveAreaHours: async (input) => apply(await saveAreaHours(await getToken(), input)),
     finishWelcome: () => {
       if (userId) patch(userId, { showWelcome: false });
     },

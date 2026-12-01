@@ -16,11 +16,21 @@ export type CraftsmanSummary = {
   mainCommune: { slug: string; nameAr: string };
   servedCommunesCount: number;
   workingDaysCount: number;
+  /** Served commune slugs (always includes the main commune). */
+  servedCommunes: string[];
+  /** Sorted by weekday (0 = Sunday); times HH:MM. */
+  workingHours: WorkingHour[];
   availableNow: boolean;
   bio: string | null;
   photo: ImageRef | null;
   portfolio: ImageRef[];
 };
+
+/** weekday as Date#getDay (0 = Sunday); times HH:MM. */
+export type WorkingHour = { weekday: number; start: string; end: string };
+
+/** Service area and hours (PUT /api/craftsman/area-hours), replaced together. */
+export type AreaHoursInput = { mainCommune: string; servedCommunes: string[]; workingHours: WorkingHour[] };
 
 /** The editable professional profile (PUT /api/craftsman/profile). */
 export type ProfessionalProfileInput = { bio: string | null; photo: ImageRef | null; portfolio: ImageRef[] };
@@ -123,6 +133,10 @@ export async function submitCraftsmanProfile(token: string | null, input: Crafts
 
 export async function saveProfessionalProfile(token: string | null, input: ProfessionalProfileInput) {
   return (await apiRequest<StateResponse>('/api/craftsman/profile', { token, method: 'PUT', body: input })).state;
+}
+
+export async function saveAreaHours(token: string | null, input: AreaHoursInput) {
+  return (await apiRequest<StateResponse>('/api/craftsman/area-hours', { token, method: 'PUT', body: input })).state;
 }
 
 export async function saveAvailability(token: string | null, availableNow: boolean) {

@@ -147,6 +147,79 @@ export function validateProfileEdit(
   return { ok: true, value: { bio, photo, portfolio } };
 }
 
+/** Service area and working hours: shared by onboarding and the Phase 5 edit. */
+export type AreaHoursInput = Pick<CraftsmanProfileInput, "mainCommune" | "servedCommunes" | "workingHours">;
+
+function checkAreaHours(
+  input: Record<string, unknown>,
+  catalog: Pick<Catalog, "communes">,
+  errors: CraftsmanFieldError[],
+): AreaHoursInput {
+  // --- Service area ---
+  const mainCommune = typeof input.mainCommune === "string" ? input.mainCommune : "";
+  if (!mainCommune) errors.push({ field: "mainCommune", code: "required" });
+  else if (!catalog.communes.has(mainCommune)) errors.push({ field: "mainCommune", code: "not_found" });
+
+  const servedRaw = stringList(input.servedCommunes ?? []);
+  let servedCommunes: string[] = [];
+  if (!servedRaw) {
+    errors.push({ field: "servedCommunes", code: "invalid" });
+  } else if (servedRaw.some((c) => !catalog.communes.has(c))) {
+    errors.push({ field: "servedCommunes", code: "not_found" });
+  } else {
+    // The main commune is always served: add it when the app didn't send it.
+    servedCommunes = mainCommune && !servedRaw.includes(mainCommune) ? [mainCommune, ...servedRaw] : servedRaw;
+    if (servedCommunes.length === 0) errors.push({ field: "servedCommunes", code: "required" });
+  }
+
+  // --- Working hours ---
+  const workingHours: CraftsmanProfileInput["workingHours"] = [];
+  if (!Array.isArray(input.workingHours) || input.workingHours.length === 0) {
+    errors.push({ field: "workingHours", code: input.workingHours === undefined ? "required" : "invalid" });
+  } else {
+    const seen = new Set<number>();
+    for (const entry of input.workingHours as unknown[]) {
+      const e = (typeof entry === "object" && entry !== null ? entry : {}) as Record<string, unknown>;
+      const { weekday, start, end } = e;
+      if (
+        typeof weekday !== "number" ||
+        !Number.isInteger(weekday) ||
+        weekday < 0 ||
+        weekday > 6 ||
+        seen.has(weekday) ||
+        typeof start !== "string" ||
+        typeof end !== "string" ||
+        !TIME_PATTERN.test(start) ||
+        !TIME_PATTERN.test(end)
+      ) {
+        errors.push({ field: "workingHours", code: "invalid" });
+        break;
+      }
+      if (minutes(end) <= minutes(start)) {
+        errors.push({ field: "workingHours", code: "end_before_start" });
+        break;
+      }
+      seen.add(weekday);
+      workingHours.push({ weekday, start, end });
+    }
+  }
+  workingHours.sort((a, b) => a.weekday - b.weekday);
+  return { mainCommune, servedCommunes, workingHours };
+}
+
+/** PUT /api/craftsman/area-hours: main commune, served communes and working hours, replaced together. */
+export function validateAreaHoursEdit(
+  body: unknown,
+  catalog: Pick<Catalog, "communes">,
+): { ok: true; value: AreaHoursInput } | { ok: false; errors: CraftsmanFieldError[] } {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return { ok: false, errors: [{ field: "body", code: "invalid_body" }] };
+  }
+  const errors: CraftsmanFieldError[] = [];
+  const value = checkAreaHours(body as Record<string, unknown>, catalog, errors);
+  return errors.length ? { ok: false, errors } : { ok: true, value };
+}
+
 export function validateCraftsmanProfile(
   body: unknown,
   catalog: Catalog,
@@ -212,54 +285,7 @@ export function validateCraftsmanProfile(
     otherCraftName = validName(errors, "otherCraftName", input.otherCraftName, OTHER_CRAFT_MAX);
   }
 
-  // --- Service area ---
-  const mainCommune = typeof input.mainCommune === "string" ? input.mainCommune : "";
-  if (!mainCommune) errors.push({ field: "mainCommune", code: "required" });
-  else if (!catalog.communes.has(mainCommune)) errors.push({ field: "mainCommune", code: "not_found" });
-
-  const servedRaw = stringList(input.servedCommunes ?? []);
-  let servedCommunes: string[] = [];
-  if (!servedRaw) {
-    errors.push({ field: "servedCommunes", code: "invalid" });
-  } else if (servedRaw.some((c) => !catalog.communes.has(c))) {
-    errors.push({ field: "servedCommunes", code: "not_found" });
-  } else {
-    // The main commune is always served: add it when the app didn't send it.
-    servedCommunes = mainCommune && !servedRaw.includes(mainCommune) ? [mainCommune, ...servedRaw] : servedRaw;
-    if (servedCommunes.length === 0) errors.push({ field: "servedCommunes", code: "required" });
-  }
-
-  // --- Working hours ---
-  const workingHours: CraftsmanProfileInput["workingHours"] = [];
-  if (!Array.isArray(input.workingHours) || input.workingHours.length === 0) {
-    errors.push({ field: "workingHours", code: input.workingHours === undefined ? "required" : "invalid" });
-  } else {
-    const seen = new Set<number>();
-    for (const entry of input.workingHours as unknown[]) {
-      const e = (typeof entry === "object" && entry !== null ? entry : {}) as Record<string, unknown>;
-      const { weekday, start, end } = e;
-      if (
-        typeof weekday !== "number" ||
-        !Number.isInteger(weekday) ||
-        weekday < 0 ||
-        weekday > 6 ||
-        seen.has(weekday) ||
-        typeof start !== "string" ||
-        typeof end !== "string" ||
-        !TIME_PATTERN.test(start) ||
-        !TIME_PATTERN.test(end)
-      ) {
-        errors.push({ field: "workingHours", code: "invalid" });
-        break;
-      }
-      if (minutes(end) <= minutes(start)) {
-        errors.push({ field: "workingHours", code: "end_before_start" });
-        break;
-      }
-      seen.add(weekday);
-      workingHours.push({ weekday, start, end });
-    }
-  }
+  const { mainCommune, servedCommunes, workingHours } = checkAreaHours(input, catalog, errors);
 
   if (input.availableNow !== undefined && typeof input.availableNow !== "boolean") {
     errors.push({ field: "availableNow", code: "invalid" });
@@ -316,7 +342,7 @@ export function validateCraftsmanProfile(
       otherCraftName,
       mainCommune,
       servedCommunes,
-      workingHours: workingHours.sort((a, b) => a.weekday - b.weekday),
+      workingHours,
       availableNow: input.availableNow === true,
       bio,
       photo,

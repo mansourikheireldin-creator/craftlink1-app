@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { validateCraftsmanProfile, validateProfileEdit, type Catalog } from "./craftsman-validation";
+import {
+  validateAreaHoursEdit,
+  validateCraftsmanProfile,
+  validateProfileEdit,
+  type Catalog,
+} from "./craftsman-validation";
 
 const catalog: Catalog = {
   crafts: new Set(["plumber", "electrician", "painter", "other"]),
@@ -175,6 +180,29 @@ describe("validateCraftsmanProfile", () => {
     assert.ok(!bad.ok);
     assert.deepEqual(bad.errors.map((e) => `${e.field}:${e.code}`), ["bio:too_long", "photo:invalid"]);
     assert.ok(!validateProfileEdit([]).ok);
+  });
+
+  it("validates an area/hours edit with the onboarding rules", () => {
+    const ok = validateAreaHoursEdit(
+      { mainCommune: "dellys", servedCommunes: ["thenia"], workingHours: valid.workingHours },
+      catalog,
+    );
+    assert.ok(ok.ok);
+    // The main commune is added to the served list; days come back sorted.
+    assert.deepEqual(ok.value.servedCommunes, ["dellys", "thenia"]);
+    assert.deepEqual(ok.value.workingHours.map((h) => h.weekday), [0, 6]);
+
+    const bad = validateAreaHoursEdit(
+      { mainCommune: "nowhere", servedCommunes: ["thenia"], workingHours: [{ weekday: 1, start: "18:00", end: "09:00" }] },
+      catalog,
+    );
+    assert.ok(!bad.ok);
+    assert.deepEqual(bad.errors.map((e) => `${e.field}:${e.code}`), ["mainCommune:not_found", "workingHours:end_before_start"]);
+
+    const empty = validateAreaHoursEdit({ mainCommune: "dellys", workingHours: [] }, catalog);
+    assert.ok(!empty.ok);
+    assert.deepEqual(empty.errors.map((e) => `${e.field}:${e.code}`), ["workingHours:invalid"]);
+    assert.ok(!validateAreaHoursEdit("x", catalog).ok);
   });
 
   it("rejects a non-object body", () => {
