@@ -27,7 +27,7 @@ import {
   validateProfileStep,
 } from '@/lib/onboarding/craftsman-form';
 import { describeSaveError } from '@/lib/onboarding/errors';
-import { type ImageRef, uploadImages, UploadError } from '@/lib/uploads';
+import { type ImageRef, reportUploadFailure, uploadImages, UploadError, withDevCode } from '@/lib/uploads';
 
 const UPLOAD_FAILED = 'تعذّر رفع الصور. تحقّق من اتصالك وحاول مرة أخرى، أو تخطَّ هذه الخطوة الآن.';
 
@@ -123,7 +123,7 @@ export default function CraftsmanProfileScreen() {
         (err instanceof ApiRequestError && (err.code === 'uploads_unavailable' || err.code === 'invalid_upload'))
       ) {
         // Photos stay in the draft: the user can retry, or skip and add them later.
-        setBanner(UPLOAD_FAILED);
+        setBanner(withDevCode(UPLOAD_FAILED, reportUploadFailure(err, 'onboarding_profile')));
       } else if (err instanceof ApiRequestError && err.status === 422 && err.fields.length) {
         // Show each message on its field and go back to the first step with a problem.
         setServerErrors(Object.fromEntries(err.fields.map((f) => [f.field, serverMessage(f.field, f.code)])));

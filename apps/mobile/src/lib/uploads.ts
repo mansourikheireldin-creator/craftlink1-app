@@ -2,7 +2,7 @@ import * as Sentry from '@sentry/react-native';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Platform } from 'react-native';
 
-import { apiRequest } from '@/lib/api';
+import { apiRequest, ApiRequestError, NetworkError } from '@/lib/api';
 
 /**
  * Photo uploads: the API signs short-lived parameters (one token per file), the device uploads
@@ -118,6 +118,36 @@ async function mapLimit<T, R>(items: T[], limit: number, work: (item: T, index: 
   });
   await Promise.all(runners);
   return results;
+}
+
+/**
+ * A short, non-personal code for why saving photos failed, e.g. "api-503-uploads_unavailable",
+ * "imagekit-400", "imagekit-timeout", "network". Used for Sentry and shown in development builds.
+ */
+export function uploadFailureCode(err: unknown): string {
+  if (err instanceof UploadError) {
+    if (err.status !== null) return `imagekit-${err.status}`;
+    return err.message.includes('timed out') ? 'imagekit-timeout' : 'imagekit-network';
+  }
+  if (err instanceof ApiRequestError) return `api-${err.status}-${err.code}`;
+  if (err instanceof NetworkError) return 'network';
+  return err instanceof Error ? `error-${err.name}` : 'error-unknown';
+}
+
+/** Reports a failed photo save (any step) to Sentry and returns its code. */
+export function reportUploadFailure(err: unknown, screen: string): string {
+  const code = uploadFailureCode(err);
+  Sentry.captureException(err, { tags: { area: 'uploads', screen, code } });
+  if (__DEV__) {
+    // Shows up in the `npx expo start` terminal. Code and message only — no photo, token or user data.
+    console.warn(`[uploads] ${screen} failed: ${code} — ${err instanceof Error ? err.message : String(err)}`);
+  }
+  return code;
+}
+
+/** Appends the failure code to a message in development builds only. */
+export function withDevCode(message: string, code: string): string {
+  return __DEV__ ? `${message} (${code})` : message;
 }
 
 /** Uploads local images (at most two at a time) and returns their ImageKit references in order. */

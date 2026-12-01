@@ -16,7 +16,7 @@ import { colors } from '@/constants/colors';
 import { ApiRequestError } from '@/lib/api';
 import { imageUrl } from '@/lib/image-url';
 import { describeSaveError } from '@/lib/onboarding/errors';
-import { type ImageRef, uploadImages, UploadError } from '@/lib/uploads';
+import { type ImageRef, reportUploadFailure, uploadImages, UploadError, withDevCode } from '@/lib/uploads';
 
 const BIO_MAX = 300;
 const MAX_PORTFOLIO = 6;
@@ -111,9 +111,9 @@ export default function EditProfessionalProfileScreen() {
         err instanceof UploadError ||
         (err instanceof ApiRequestError && (err.code === 'uploads_unavailable' || err.code === 'invalid_upload'))
       ) {
-        setBanner(UPLOAD_FAILED);
+        setBanner(withDevCode(UPLOAD_FAILED, reportUploadFailure(err, 'edit_profile')));
       } else {
-        setBanner(describeSaveError(err, 'craftsman_profile'));
+        setBanner(withDevCode(describeSaveError(err, 'craftsman_profile'), reportUploadFailure(err, 'edit_profile')));
       }
     } finally {
       setSaving(false);
