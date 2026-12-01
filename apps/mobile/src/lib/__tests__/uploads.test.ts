@@ -24,8 +24,23 @@ jest.mock('expo-image-manipulator', () => ({
   },
 }));
 
+/** Stand-in for expo-file-system's File (what expo/fetch needs for a multipart file part). */
+const mockFiles: string[] = [];
+jest.mock('expo-file-system', () => ({
+  // The real File implements Blob; extending Blob keeps Node's strict FormData (used by Jest) happy.
+  File: class extends Blob {
+    path: string;
+    constructor(fileUri: string) {
+      super([], { type: 'image/jpeg' });
+      this.path = fileUri;
+      mockFiles.push(fileUri);
+    }
+  },
+}));
+
 beforeEach(() => {
   mockResizes.length = 0;
+  mockFiles.length = 0;
 });
 
 const AUTH = {
@@ -81,6 +96,9 @@ describe('uploadImages', () => {
 
     // Only the 4000×3000 photo is resized, to 1600 on its longest side.
     expect(mockResizes).toEqual([{ uri: 'file:///big.jpg', size: { width: 1600 } }]);
+    // The re-encoded files are attached as expo-file-system Files, never as `{ uri }` objects.
+    // (Two are prepared at once, so the order they finish in isn't fixed.)
+    expect([...mockFiles].sort()).toEqual(['file:///big.jpg.resized.jpg', 'file:///small.jpg.resized.jpg']);
   });
 
   it('never uploads more than two photos at once, and keeps the order', async () => {

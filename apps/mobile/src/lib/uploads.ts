@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/react-native';
+import { File } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Platform } from 'react-native';
 
@@ -65,8 +66,11 @@ async function appendFile(form: FormData, file: { uri: string; type: string }, n
     const blob = await (await fetch(file.uri)).blob();
     form.append('file', blob, name);
   } else {
-    // Expo's FormData streams the file from its local URI.
-    form.append('file', { uri: file.uri, name, type: file.type } as unknown as Blob);
+    // Expo SDK 58 replaces the global fetch with expo/fetch, which does NOT support React
+    // Native's `{ uri, name, type }` FormData parts (expo/src/winter/fetch/convertFormData.ts);
+    // the request failed before leaving the phone ("imagekit-network"). It accepts objects with
+    // `bytes()`, which expo-file-system's File provides.
+    form.append('file', new File(file.uri) as unknown as Blob, name);
   }
 }
 
