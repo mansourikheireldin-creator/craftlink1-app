@@ -8,7 +8,7 @@ import { AuthScreen } from '@/components/auth/auth-screen';
 import { AuthTextField } from '@/components/auth/auth-text-field';
 import { CodeStep } from '@/components/auth/code-step';
 import { PrimaryButton } from '@/components/auth/primary-button';
-import { errorFor, toAuthError, type AuthError } from '@/lib/auth-errors';
+import { errorFor, passwordProblem, toAuthError, type AuthError } from '@/lib/auth-errors';
 import { looksLikePhone, toE164 } from '@/lib/phone';
 
 const SCREEN = 'forgot-password';
@@ -102,6 +102,8 @@ export default function ForgotPasswordScreen() {
   const handleSubmitPassword = () =>
     guarded(async () => {
       if (!password) return setError({ field: 'password', message: REQUIRED });
+      const weak = passwordProblem(password);
+      if (weak) return setError({ field: 'password', message: weak });
       setError(null);
       const reset = channel === 'email' ? signIn.resetPasswordEmailCode : signIn.resetPasswordPhoneCode;
       const { error: submitError } = await reset.submitPassword({ password, signOutOfOtherSessions: true });
@@ -166,7 +168,7 @@ export default function ForgotPasswordScreen() {
         <View className="mt-4 gap-[7px]">
           <AuthTextField
             icon={{ ios: 'lock.fill', android: 'lock', web: 'lock' }}
-            placeholder="كلمة المرور الجديدة (15 حرفاً على الأقل)"
+            placeholder="كلمة المرور الجديدة (8 أحرف على الأقل، حروف كبيرة وصغيرة ورقم)"
             value={password}
             onChangeText={setPassword}
             secure

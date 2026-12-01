@@ -1,6 +1,20 @@
 import * as Sentry from '@sentry/react-native';
 
-import { clerkErrorCode, errorFor, toAuthError } from '@/lib/auth-errors';
+import { clerkErrorCode, errorFor, passwordProblem, toAuthError } from '@/lib/auth-errors';
+
+describe('passwordProblem (matches Clerk: 8+ chars, lower, upper, number)', () => {
+  it('accepts a password that meets every rule', () => {
+    expect(passwordProblem('Craft2026')).toBeNull();
+    expect(passwordProblem('aB3defgh')).toBeNull();
+  });
+
+  it('names the first missing rule', () => {
+    expect(passwordProblem('aB3def')).toMatch(/8/); // too short
+    expect(passwordProblem('ABCDEFG1')).toMatch(/صغير/); // no lower-case
+    expect(passwordProblem('abcdefg1')).toMatch(/كبير/); // no upper-case
+    expect(passwordProblem('Abcdefgh')).toMatch(/رقم/); // no number
+  });
+});
 
 /** The shape Clerk's API errors have (isClerkAPIResponseError checks `clerkError`). */
 const clerkError = (code: string, paramName?: string, longMessage?: string) => ({
@@ -19,7 +33,7 @@ describe('sign-up errors', () => {
 
   it('puts password problems on the password field', () => {
     expect(toAuthError(clerkError('form_password_pwned'), 'sign-up').field).toBe('password');
-    expect(toAuthError(clerkError('form_password_length_too_short'), 'sign-up').message).toMatch(/15/);
+    expect(toAuthError(clerkError('form_password_length_too_short'), 'sign-up').message).toMatch(/8/);
   });
 
   it('explains when SMS is not available for the phone country', () => {

@@ -9,7 +9,7 @@ import { AuthTextField } from '@/components/auth/auth-text-field';
 import { CodeStep } from '@/components/auth/code-step';
 import { PrimaryButton } from '@/components/auth/primary-button';
 import { SocialAuthSection } from '@/components/auth/social-auth-section';
-import { clerkErrorCode, errorFor, toAuthError, type AuthError } from '@/lib/auth-errors';
+import { clerkErrorCode, errorFor, PASSWORD_HINT, passwordProblem, toAuthError, type AuthError } from '@/lib/auth-errors';
 import { activateExistingSession } from '@/lib/auth-session';
 import { toE164 } from '@/lib/phone';
 
@@ -89,6 +89,8 @@ export default function SignUpScreen() {
     guarded(async () => {
       if (!email.trim()) return setError({ field: 'emailAddress', message: REQUIRED });
       if (!password) return setError({ field: 'password', message: REQUIRED });
+      const weak = passwordProblem(password);
+      if (weak) return setError({ field: 'password', message: weak });
       const phoneE164 = phone.trim() ? toE164(phone) : undefined;
       if (phoneE164 && !/^\+\d{8,15}$/.test(phoneE164)) {
         return setError({ field: 'phoneNumber', message: 'رقم الهاتف غير صالح.' });
@@ -167,7 +169,7 @@ export default function SignUpScreen() {
         />
         <AuthTextField
           icon={{ ios: 'lock.fill', android: 'lock', web: 'lock' }}
-          placeholder="كلمة المرور (15 حرفاً على الأقل)"
+          placeholder={PASSWORD_HINT}
           value={password}
           onChangeText={setPassword}
           secure

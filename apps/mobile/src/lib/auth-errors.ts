@@ -3,13 +3,32 @@ import * as Sentry from '@sentry/react-native';
 
 const GENERIC = 'حدث خطأ غير متوقع. حاول مرة أخرى.';
 
+/**
+ * Password rules — must match Clerk's instance settings (auth_password: min_length 8,
+ * require_lowercase, require_uppercase, require_numbers). Checked in the app first so people
+ * see which rule is missing before the request goes to Clerk.
+ */
+export const PASSWORD_MIN = 8;
+export const PASSWORD_HINT = 'كلمة المرور (8 أحرف على الأقل، حروف كبيرة وصغيرة ورقم)';
+export const PASSWORD_RULES = 'يجب أن تحتوي كلمة المرور على 8 أحرف على الأقل، وحرف كبير وحرف صغير ورقم.';
+
+/** The first unmet password rule as an Arabic message, or null when the password is acceptable. */
+export function passwordProblem(password: string): string | null {
+  if ([...password].length < PASSWORD_MIN) return 'كلمة المرور قصيرة جداً (8 أحرف على الأقل).';
+  if (!/[a-z]/.test(password)) return 'أضف حرفاً صغيراً واحداً على الأقل (a-z).';
+  if (!/[A-Z]/.test(password)) return 'أضف حرفاً كبيراً واحداً على الأقل (A-Z).';
+  if (!/[0-9]/.test(password)) return 'أضف رقماً واحداً على الأقل (0-9).';
+  return null;
+}
+
 /** Arabic copy for the Clerk error codes users can actually hit on these screens. */
 const MESSAGES: Record<string, string> = {
   form_identifier_not_found: 'لا يوجد حساب بهذا البريد الإلكتروني أو رقم الهاتف.',
   form_password_incorrect: 'كلمة المرور غير صحيحة.',
   form_password_pwned: 'كلمة المرور هذه ظهرت في تسريب بيانات. اختر كلمة مرور أخرى.',
-  form_password_length_too_short: 'كلمة المرور قصيرة جداً (15 حرفاً على الأقل).',
-  form_password_not_strong_enough: 'كلمة المرور ضعيفة. اختر كلمة مرور أقوى.',
+  form_password_length_too_short: 'كلمة المرور قصيرة جداً (8 أحرف على الأقل).',
+  form_password_not_strong_enough: PASSWORD_RULES,
+  form_password_validation_failed: PASSWORD_RULES,
   form_identifier_exists: 'هذا الحساب مسجل مسبقاً. سجّل الدخول بدلاً من ذلك.',
   form_param_format_invalid: 'الصيغة غير صحيحة.',
   form_param_missing: 'هذا الحقل مطلوب.',
