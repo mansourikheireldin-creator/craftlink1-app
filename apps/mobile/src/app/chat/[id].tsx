@@ -1,8 +1,20 @@
 import { useAuth } from '@clerk/expo';
 import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
+import * as Location from 'expo-location';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Linking, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  FlatList,
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/directory/avatar';
@@ -18,11 +30,14 @@ import {
   sendMessage,
   type ChatMessage,
   type ConversationSummary,
+  type MessageInput,
 } from '@/lib/chat';
 import { imageUrl } from '@/lib/image-url';
 import { describeSaveError } from '@/lib/onboarding/errors';
+import { reportUploadFailure, uploadImages, UploadError, withDevCode } from '@/lib/uploads';
 
 const IMAGE = 220;
+const UPLOAD_FAILED = 'تعذّر رفع الصورة. تحقّق من اتصالك وحاول مرة أخرى.';
 const inputReset = Platform.select<object>({ web: { outlineStyle: 'none' }, default: {} });
 const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -80,6 +95,7 @@ export default function ChatScreen() {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
+  const [attachOpen, setAttachOpen] = useState(false);
   /** Newest message time seen, for `?after=` polling. */
   const last = useRef<string | undefined>(undefined);
 
@@ -108,22 +124,51 @@ export default function ChatScreen() {
     };
   }, [id, getToken]);
 
-  const send = async () => {
-    const body = draft.trim();
-    if (!id || !body || sending) return;
+  /** Builds the message (uploading a photo or reading the location first), sends it and shows it. */
+  const deliver = async (build: (token: string | null) => Promise<MessageInput | null>, onSent?: () => void) => {
+    if (!id || sending) return;
     setSending(true);
     setSendError(null);
+    setAttachOpen(false);
     try {
-      const message = await sendMessage(await getToken(), id, { kind: 'text', body });
+      const token = await getToken();
+      const input = await build(token);
+      if (!input) return;
+      const message = await sendMessage(token, id, input);
       setMessages((current) => merge(current, [message]));
       if (!last.current || message.createdAt > last.current) last.current = message.createdAt;
-      setDraft('');
+      onSent?.();
     } catch (err) {
-      setSendError(describeSaveError(err, 'send_message'));
+      if (err instanceof UploadError) setSendError(withDevCode(UPLOAD_FAILED, reportUploadFailure(err, 'chat')));
+      else setSendError(describeSaveError(err, 'send_message'));
     } finally {
       setSending(false);
     }
   };
+
+  const send = () => {
+    const body = draft.trim();
+    if (body) void deliver(async () => ({ kind: 'text', body }), () => setDraft(''));
+  };
+
+  const sendPhoto = () =>
+    deliver(async (token) => {
+      const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+      if (picked.canceled || !picked.assets[0]) return null;
+      const [image] = await uploadImages(token, [picked.assets[0].uri]);
+      return { kind: 'image', image };
+    });
+
+  const sendLocation = () =>
+    deliver(async () => {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== 'granted') {
+        setSendError('اسمح للتطبيق بالوصول إلى موقعك لمشاركته.');
+        return null;
+      }
+      const position = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      return { kind: 'location', latitude: position.coords.latitude, longitude: position.coords.longitude };
+    });
 
   const c = conversation?.counterpart;
   const [first, ...rest] = (c?.name ?? '').split(' ');
@@ -168,9 +213,42 @@ export default function ChatScreen() {
         />
 
         {sendError ? <Text className="px-5 pb-1 text-right font-tajawal-medium text-[13px] text-ob-danger">{sendError}</Text> : null}
+        {attachOpen ? (
+          <View className="flex-row-reverse gap-3 border-t bg-ob-card px-4 py-3" style={{ borderColor: colors.ob.border }}>
+            <Pressable
+              onPress={sendPhoto}
+              disabled={sending}
+              accessibilityRole="button"
+              className="flex-1 flex-row-reverse items-center justify-center gap-2 rounded-[12px] bg-ob-tealSoft py-3 active:opacity-80">
+              <Icon ios="photo" material="image" size={20} />
+              <Text className="font-tajawal-bold text-[14.5px] text-ob-teal">صورة</Text>
+            </Pressable>
+            <Pressable
+              onPress={sendLocation}
+              disabled={sending}
+              accessibilityRole="button"
+              className="flex-1 flex-row-reverse items-center justify-center gap-2 rounded-[12px] bg-ob-tealSoft py-3 active:opacity-80">
+              <Icon ios="location.fill" material="my_location" size={20} />
+              <Text className="font-tajawal-bold text-[14.5px] text-ob-teal">موقعي</Text>
+            </Pressable>
+          </View>
+        ) : null}
         <View
           className="flex-row-reverse items-end gap-2 border-t bg-ob-card px-3 pt-2"
           style={{ borderColor: colors.ob.border, paddingBottom: Math.max(insets.bottom, 10) }}>
+          <Pressable
+            onPress={() => setAttachOpen((open) => !open)}
+            disabled={sending}
+            accessibilityRole="button"
+            accessibilityLabel="إرفاق صورة أو موقع"
+            accessibilityState={{ expanded: attachOpen }}
+            className="h-[44px] w-[44px] items-center justify-center rounded-full active:bg-ob-tealSoft">
+            {sending && !draft.trim() ? (
+              <ActivityIndicator color={colors.ob.teal} />
+            ) : (
+              <Icon ios={attachOpen ? 'xmark' : 'plus'} material={attachOpen ? 'close' : 'add'} size={24} />
+            )}
+          </Pressable>
           <TextInput
             value={draft}
             onChangeText={setDraft}

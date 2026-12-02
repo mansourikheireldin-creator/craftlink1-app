@@ -107,7 +107,7 @@ Legend: `- [ ]` to do · `- [x]` done
 
 ## Phase 7: Chat
 - [x] Conversations list (polls about every 30 seconds) with unread counts; client tab "المحادثات" replaces Favorites
-- [x] Chat screen (polls about every 4 seconds while open): text; image and location bubbles render (sending them from the app comes next)
+- [x] Chat screen (polls about every 4 seconds while open): text, photos and location pins (open Google Maps)
 - [x] Chat can start from a profile or from an accepted offer (linked to the job)
 - [ ] Inngest: push notification for each new message, idempotent by event ID
 - [x] Read receipts (`read_at`)

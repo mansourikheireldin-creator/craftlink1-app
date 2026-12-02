@@ -53,7 +53,13 @@
         }
       ],
       "expo-image",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "يستخدم Craft موقعك فقط عندما تختار مشاركته في محادثة مع حرفي أو عميل."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
