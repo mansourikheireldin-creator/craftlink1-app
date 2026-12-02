@@ -33,6 +33,8 @@ export const users = pgTable(
     imageUrl: text("image_url"),
     /** Role chosen during onboarding. Null until the user picks one. */
     role: text("role", { enum: USER_ROLES }),
+    /** Phase 12: banned by an admin. Banned accounts are refused by the API and hidden everywhere. */
+    bannedAt: timestamp("banned_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()

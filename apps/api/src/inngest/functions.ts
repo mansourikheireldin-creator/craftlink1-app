@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
+import { deleteUserFolder } from "@/lib/imagekit";
 import {
   inngest,
   type ClerkUserCreatedData,
@@ -84,6 +85,10 @@ export const syncUserDeleted = inngest.createFunction(
         .returning({ id: users.id });
       return rows[0] ?? null;
     });
+
+    // Phase 12: remove every photo the user uploaded. Retried by Inngest on failure; a missing
+    // folder (already cleaned by DELETE /api/account) is fine.
+    if (deleted) await step.run("delete-photos", () => deleteUserFolder(deleted.id));
 
     return { clerkId: data.clerkId, deleted: deleted !== null, userId: deleted?.id ?? null };
   },

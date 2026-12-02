@@ -68,6 +68,19 @@ export default function PrivacyScreen() {
         ) : (
           <Text className="text-right font-tajawal text-[14px] text-ob-muted">لم تحظر أحداً.</Text>
         )}
+
+        <View className="mt-10 border-t pt-5" style={{ borderColor: colors.ob.border }}>
+          <Text className="mb-1 text-right font-tajawal-bold text-[16px] text-ob-text">حذف الحساب</Text>
+          <Text className="mb-3 text-right font-tajawal text-[13.5px] leading-[21px] text-ob-muted">
+            يحذف حسابك وكل بياناتك وصورك نهائياً.
+          </Text>
+          <Pressable
+            onPress={() => router.push('/delete-account')}
+            accessibilityRole="button"
+            className="min-h-[48px] items-center justify-center rounded-[12px] border border-ob-danger bg-ob-card active:opacity-80">
+            <Text className="font-tajawal-bold text-[15px] text-ob-danger">حذف حسابي</Text>
+          </Pressable>
+        </View>
       </ScrollView>
     </ClientScreen>
   );

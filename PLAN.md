@@ -133,13 +133,13 @@ Legend: `- [ ]` to do · `- [x]` done
 ## Phase 11: Admin panel (Next.js)
 - [x] Admin-only access (Clerk `publicMetadata.role = "admin"`, checked on every page and action) at `/admin`, Arabic RTL
 - [x] Verification queue: view certificates (10-minute signed private links), approve or reject with a reason
-- [x] Reports queue: mark handled or dismiss (hiding content and banning users: later)
+- [x] Reports queue: mark handled or dismiss, cancel a reported request, ban the account (banned accounts list with unban)
 - [ ] Banners: upload, link, language, start and end dates, order
 - [ ] Manage crafts (AR/FR/EN names, icons, order, active), and review "Other" craft names to turn into categories
 - [ ] Basic users, jobs and reviews lists
 
 ## Phase 12: Privacy and account
-- [ ] Account deletion in the app (required by both stores), with an Inngest cleanup job; reviews kept anonymised
+- [x] Account deletion in the app (required by both stores): الخصوصية والأمان → حذف حسابي; photos removed (and by the Inngest job for dashboard deletions); reviews kept anonymised
 - [ ] Privacy policy and terms (AR/FR/EN), with Algerian Law 18-07 in mind
 - [ ] Ask for location and notification permissions only when needed, with clear explanations
 

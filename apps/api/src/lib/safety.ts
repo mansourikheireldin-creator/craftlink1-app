@@ -1,5 +1,5 @@
 import { sql, type SQL, type SQLWrapper } from "drizzle-orm";
-import { REPORT_REASONS, REPORT_TARGETS, blocks, type ReportReason, type ReportTarget } from "@/db/schema";
+import { REPORT_REASONS, REPORT_TARGETS, blocks, users, type ReportReason, type ReportTarget } from "@/db/schema";
 
 /**
  * True when either user blocked the other (Phase 10). Blocking hides people from each other
@@ -7,6 +7,11 @@ import { REPORT_REASONS, REPORT_TARGETS, blocks, type ReportReason, type ReportT
  */
 export function blockedBetween(a: string | SQLWrapper, b: string | SQLWrapper): SQL {
   return sql`exists (select 1 from ${blocks} where (${blocks.blockerUserId} = ${a} and ${blocks.blockedUserId} = ${b}) or (${blocks.blockerUserId} = ${b} and ${blocks.blockedUserId} = ${a}))`;
+}
+
+/** True when the user isn't banned by an admin (Phase 12). */
+export function notBanned(userId: string | SQLWrapper): SQL {
+  return sql`not exists (select 1 from ${users} where ${users.id} = ${userId} and ${users.bannedAt} is not null)`;
 }
 
 export type ReportInput = { targetType: ReportTarget; targetId: string; reason: ReportReason; details: string | null };

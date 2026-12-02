@@ -12,7 +12,7 @@ import {
   clientProfiles,
   reviews,
 } from "@/db/schema";
-import { blockedBetween } from "@/lib/safety";
+import { blockedBetween, notBanned } from "@/lib/safety";
 import { likePattern, type DirectoryFilters } from "./filters";
 
 /**
@@ -125,7 +125,7 @@ export async function listCraftsmen(
     .innerJoin(primary, and(eq(primary.profileId, cp.id), eq(primary.isPrimary, true)))
     .innerJoin(crafts, eq(crafts.slug, primary.craftSlug))
     .innerJoin(communes, eq(communes.slug, cp.mainCommuneSlug))
-    .where(and(matchesFilters(f), sql`not ${blockedBetween(viewerUserId, cp.userId)}`))
+    .where(and(matchesFilters(f), sql`not ${blockedBetween(viewerUserId, cp.userId)}`, notBanned(cp.userId)))
     .orderBy(desc(cp.availableNow), desc(cp.onboardingCompletedAt), asc(cp.id))
     .limit(f.limit + 1)
     .offset(f.offset);
@@ -183,7 +183,7 @@ export async function getCraftsman(id: string, viewerUserId: string): Promise<Cr
       })
       .from(cp)
       .innerJoin(communes, eq(communes.slug, cp.mainCommuneSlug))
-      .where(and(eq(cp.id, id), sql`not ${blockedBetween(viewerUserId, cp.userId)}`))
+      .where(and(eq(cp.id, id), sql`not ${blockedBetween(viewerUserId, cp.userId)}`, notBanned(cp.userId)))
       .limit(1),
     db
       .select({

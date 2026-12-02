@@ -50,6 +50,24 @@ export function createUploadAuth(count: number, now = Date.now()): {
   return { publicKey, urlEndpoint, uploads };
 }
 
+/**
+ * Deletes everything a user uploaded (profile, portfolio, job and chat photos, certificates):
+ * their whole folder. Used when an account is deleted (Phase 12). A missing folder is fine.
+ */
+export async function deleteUserFolder(userId: string): Promise<void> {
+  const { privateKey } = config();
+  const res = await fetch(`${API_BASE}/folder`, {
+    method: "DELETE",
+    headers: {
+      Authorization: `Basic ${Buffer.from(`${privateKey}:`).toString("base64")}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ folderPath: userFolder(userId) }),
+    cache: "no-store",
+  });
+  if (!res.ok && res.status !== 404) throw new Error(`ImageKit folder delete failed with HTTP ${res.status}`);
+}
+
 export type StoredImage = { fileId: string; filePath: string };
 
 /**

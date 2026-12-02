@@ -17,7 +17,7 @@ import {
   type User,
 } from "@/db/schema";
 import { ApiError } from "@/lib/http";
-import { blockedBetween } from "@/lib/safety";
+import { blockedBetween, notBanned } from "@/lib/safety";
 
 /** Craftsman job routes: the active mode must be craftsman, with a finished craftsman profile. */
 export async function requireCraftsman(user: User): Promise<string> {
@@ -69,7 +69,7 @@ export type CraftsmanJobDetail = CraftsmanJob & {
 function matches(profileId: string, userId: string): SQL {
   // in_progress jobs still take offers while the client keeps them open (more craftsmen wanted).
   return sql`(${jobs.status} in ('open', 'in_progress') and not ${jobs.offersClosed} and ${jobs.clientUserId} <> ${userId}
-    and not ${blockedBetween(userId, jobs.clientUserId)}
+    and not ${blockedBetween(userId, jobs.clientUserId)} and ${notBanned(jobs.clientUserId)}
     and exists (select 1 from ${craftsmanCrafts} where ${craftsmanCrafts.profileId} = ${profileId} and ${craftsmanCrafts.craftSlug} = ${jobs.craftSlug})
     and exists (select 1 from ${craftsmanServiceCommunes} where ${craftsmanServiceCommunes.profileId} = ${profileId} and ${craftsmanServiceCommunes.communeSlug} = ${jobs.communeSlug}))`;
 }
