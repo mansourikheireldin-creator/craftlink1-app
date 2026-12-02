@@ -45,6 +45,21 @@ export function normalizeAlgerianPhone(value: string): string | null {
   return null;
 }
 
+/**
+ * Profile edit after onboarding (Phase 5): names and phone, same rules as onboarding. The birth
+ * date can't change here (it decides the age checks), so the saved one is validated with them.
+ */
+export function validateClientProfileEdit(
+  body: unknown,
+  savedBirthDate: string,
+  now: Date = new Date(),
+): ValidationResult {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return { ok: false, errors: [{ field: "body", code: "invalid_body" }] };
+  }
+  return validateClientProfile({ ...(body as Record<string, unknown>), birthDate: savedBirthDate }, now);
+}
+
 export function validateClientProfile(body: unknown, now: Date = new Date()): ValidationResult {
   if (typeof body !== "object" || body === null) {
     return { ok: false, errors: [{ field: "body", code: "invalid_body" }] };

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ageOn, parseIsoDate, todayIn } from "./age";
-import { normalizeAlgerianPhone, validateClientProfile } from "./validation";
+import { normalizeAlgerianPhone, validateClientProfile, validateClientProfileEdit } from "./validation";
 
 const d = (s: string) => parseIsoDate(s)!;
 
@@ -43,6 +43,23 @@ describe("todayIn", () => {
 describe("validateClientProfile", () => {
   const now = new Date("2026-11-22T10:00:00Z");
   const base = { firstName: " محمد ", lastName: "بن  علي", publicPhone: null, showPublicPhone: false };
+
+  it("edits keep the saved birth date, whatever the body sends", () => {
+    const r = validateClientProfileEdit(
+      { ...base, birthDate: "2020-01-01", publicPhone: "0550 12 34 56", showPublicPhone: true },
+      "1995-05-05",
+      now,
+    );
+    assert.ok(r.ok);
+    assert.equal(r.value.birthDate, "1995-05-05");
+    assert.equal(r.value.publicPhone, "+213550123456");
+    assert.equal(r.value.showPublicPhone, true);
+    // Removing the number also hides it.
+    const cleared = validateClientProfileEdit({ ...base, showPublicPhone: true }, "1995-05-05", now);
+    assert.ok(cleared.ok && cleared.value.showPublicPhone === false);
+    assert.ok(!validateClientProfileEdit({ ...base, firstName: "" }, "1995-05-05", now).ok);
+    assert.ok(!validateClientProfileEdit([], "1995-05-05", now).ok);
+  });
 
   it("blocks under-15s, including the day before the 15th birthday", () => {
     const r = validateClientProfile({ ...base, birthDate: "2011-11-23" }, now);

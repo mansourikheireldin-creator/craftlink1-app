@@ -9,10 +9,12 @@ import {
   saveAreaHours,
   saveAvailability,
   saveClientProfile,
+  saveClientProfileEdit,
   saveProfessionalProfile,
   saveRole,
   submitCraftsmanProfile,
   type AreaHoursInput,
+  type ClientProfileEditInput,
   type ClientProfileInput,
   type CraftsmanProfileInput,
   type OnboardingState,
@@ -51,6 +53,8 @@ type OnboardingContextValue = {
   saveProfessional: (input: ProfessionalProfileInput) => Promise<OnboardingState>;
   /** Saves the craftsman's main commune, served communes and working hours (Phase 5). */
   saveAreaHours: (input: AreaHoursInput) => Promise<OnboardingState>;
+  /** Saves the client's names and public phone after onboarding (Phase 5). */
+  saveClientEdits: (input: ClientProfileEditInput) => Promise<OnboardingState>;
   /** Leaves the success screen; the root layout's guards then open the role's home. */
   finishWelcome: () => void;
 };
@@ -171,6 +175,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     setAvailability: async (availableNow) => apply(await saveAvailability(await getToken(), availableNow)),
     saveProfessional: async (input) => apply(await saveProfessionalProfile(await getToken(), input)),
     saveAreaHours: async (input) => apply(await saveAreaHours(await getToken(), input)),
+    saveClientEdits: async (input) => apply(await saveClientProfileEdit(await getToken(), input)),
     finishWelcome: () => {
       if (userId) patch(userId, { showWelcome: false });
     },

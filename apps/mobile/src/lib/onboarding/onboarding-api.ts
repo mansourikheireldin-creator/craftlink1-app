@@ -135,6 +135,13 @@ export async function saveProfessionalProfile(token: string | null, input: Profe
   return (await apiRequest<StateResponse>('/api/craftsman/profile', { token, method: 'PUT', body: input })).state;
 }
 
+/** Client profile edit after onboarding (PUT /api/client/profile). The birth date isn't editable. */
+export type ClientProfileEditInput = Omit<ClientProfileInput, 'birthDate'>;
+
+export async function saveClientProfileEdit(token: string | null, input: ClientProfileEditInput) {
+  return (await apiRequest<StateResponse>('/api/client/profile', { token, method: 'PUT', body: input })).state;
+}
+
 export async function saveAreaHours(token: string | null, input: AreaHoursInput) {
   return (await apiRequest<StateResponse>('/api/craftsman/area-hours', { token, method: 'PUT', body: input })).state;
 }
