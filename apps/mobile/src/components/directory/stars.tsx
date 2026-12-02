@@ -18,9 +18,12 @@ export function Stars({ value, size = 15 }: { value: number; size?: number }) {
   );
 }
 
-/** "4.8 (12)" next to a star, or nothing when there are no reviews yet. */
-export function RatingBadge({ rating }: { rating: { average: number | null; count: number } }) {
-  if (!rating.average) return null;
+/**
+ * "4.8 (12)" next to a star, or nothing when there are no reviews yet. Tolerates a missing rating
+ * (an API deployed before Phase 8) instead of crashing the screen.
+ */
+export function RatingBadge({ rating }: { rating: { average: number | null; count: number } | undefined }) {
+  if (!rating?.average) return null;
   return (
     <View className="flex-row-reverse items-center gap-1" accessible accessibilityLabel={`التقييم ${rating.average} من 5، ${rating.count} تقييمات`}>
       <Text style={{ color: colors.brand.orange, fontSize: 14 }}>{STAR}</Text>

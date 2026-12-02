@@ -222,8 +222,8 @@ export default function CraftsmanProfileScreen() {
               </Section>
             ) : null}
 
-            <Section title={c.rating.count ? `التقييمات (${c.rating.count})` : 'التقييمات'}>
-              {c.reviews.length ? (
+            <Section title={c.rating?.count ? `التقييمات (${c.rating.count})` : 'التقييمات'}>
+              {c.reviews?.length ? (
                 <View className="gap-3">
                   {c.reviews.map((r) => (
                     <View key={r.createdAt} className="gap-1 rounded-[14px] border bg-ob-card px-4 py-3" style={{ borderColor: colors.ob.border }}>
