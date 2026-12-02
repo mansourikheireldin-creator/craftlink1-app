@@ -90,7 +90,7 @@ export default function CraftsmanMoreScreen() {
             onPress={() => router.push('/craftsman/edit-area')}
           />
           <View className="h-px" style={{ backgroundColor: colors.ob.border }} />
-          <Row label="الخصوصية والأمان" icon={{ ios: 'lock', material: 'lock' }} soon />
+          <Row label="الخصوصية والأمان" icon={{ ios: 'lock', material: 'lock' }} onPress={() => router.push('/privacy')} />
           <View className="h-px" style={{ backgroundColor: colors.ob.border }} />
           <Row label="اللغة" icon={{ ios: 'globe', material: 'language' }} soon />
           <View className="h-px" style={{ backgroundColor: colors.ob.border }} />

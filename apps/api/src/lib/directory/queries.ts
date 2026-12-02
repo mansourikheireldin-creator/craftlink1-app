@@ -12,6 +12,7 @@ import {
   clientProfiles,
   reviews,
 } from "@/db/schema";
+import { blockedBetween } from "@/lib/safety";
 import { likePattern, type DirectoryFilters } from "./filters";
 
 /**
@@ -96,7 +97,10 @@ function matchesFilters(f: DirectoryFilters) {
 }
 
 /** One page of craftsmen: available now first, then the most recently joined. */
-export async function listCraftsmen(f: DirectoryFilters): Promise<{ items: CraftsmanCard[]; hasMore: boolean }> {
+export async function listCraftsmen(
+  f: DirectoryFilters,
+  viewerUserId: string,
+): Promise<{ items: CraftsmanCard[]; hasMore: boolean }> {
   const rows = await db
     .select({
       id: cp.id,
@@ -121,7 +125,7 @@ export async function listCraftsmen(f: DirectoryFilters): Promise<{ items: Craft
     .innerJoin(primary, and(eq(primary.profileId, cp.id), eq(primary.isPrimary, true)))
     .innerJoin(crafts, eq(crafts.slug, primary.craftSlug))
     .innerJoin(communes, eq(communes.slug, cp.mainCommuneSlug))
-    .where(matchesFilters(f))
+    .where(and(matchesFilters(f), sql`not ${blockedBetween(viewerUserId, cp.userId)}`))
     .orderBy(desc(cp.availableNow), desc(cp.onboardingCompletedAt), asc(cp.id))
     .limit(f.limit + 1)
     .offset(f.offset);
@@ -158,7 +162,7 @@ export type CraftsmanDetails = Omit<CraftsmanCard, "primaryCraft" | "otherCraftN
 };
 
 /** A public craftsman profile, or null when there is none with that id. */
-export async function getCraftsman(id: string): Promise<CraftsmanDetails | null> {
+export async function getCraftsman(id: string, viewerUserId: string): Promise<CraftsmanDetails | null> {
   const [profileRows, craftRows, communeRows, hourRows, photoRows, reviewRows] = await db.batch([
     db
       .select({
@@ -179,7 +183,7 @@ export async function getCraftsman(id: string): Promise<CraftsmanDetails | null>
       })
       .from(cp)
       .innerJoin(communes, eq(communes.slug, cp.mainCommuneSlug))
-      .where(eq(cp.id, id))
+      .where(and(eq(cp.id, id), sql`not ${blockedBetween(viewerUserId, cp.userId)}`))
       .limit(1),
     db
       .select({

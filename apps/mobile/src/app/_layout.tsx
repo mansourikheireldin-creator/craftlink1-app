@@ -101,6 +101,8 @@ function RootNavigator() {
         <Stack.Protected guard={inApp} redirectTo={home}>
           <Stack.Screen name="craftsmen/[id]" />
           <Stack.Screen name="chat/[id]" />
+          <Stack.Screen name="report" />
+          <Stack.Screen name="privacy" />
         </Stack.Protected>
         {/* Onboarding until the server reports it complete; can't be skipped by navigating. */}
         <Stack.Protected guard={inOnboarding} redirectTo={home}>

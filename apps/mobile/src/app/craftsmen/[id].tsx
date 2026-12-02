@@ -1,7 +1,8 @@
+import { useAuth } from '@clerk/expo';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -18,6 +19,8 @@ import { colors } from '@/constants/colors';
 import { ApiRequestError } from '@/lib/api';
 import { craftLabel, fetchCraftsman, useLoad } from '@/lib/directory';
 import { imageUrl } from '@/lib/image-url';
+import { describeSaveError } from '@/lib/onboarding/errors';
+import { blockUser } from '@/lib/safety';
 
 const WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const QUALIFICATION = { certificate: 'حاصل على شهادة مهنية', experience_only: 'خبرة عملية' } as const;
@@ -66,6 +69,17 @@ export default function CraftsmanProfileScreen() {
   const insets = useSafeAreaInsets();
   const { state } = useOnboarding();
   const chat = useStartChat();
+  const { getToken } = useAuth();
+  const [confirmBlock, setConfirmBlock] = useState(false);
+  const [blockError, setBlockError] = useState<string | null>(null);
+  const block = async () => {
+    try {
+      await blockUser(await getToken(), { craftsmanId: id! });
+      goBack();
+    } catch (err) {
+      setBlockError(describeSaveError(err, 'block'));
+    }
+  };
   const { width } = useWindowDimensions();
   const contentWidth = Math.min(width, CLIENT_MAX_WIDTH);
   const { data: c, error, loading, reload } = useLoad(id ? `craftsman:${id}` : null, (token) => fetchCraftsman(token, id!));
@@ -243,6 +257,40 @@ export default function CraftsmanProfileScreen() {
                 <Text className="text-right font-tajawal text-[14px] text-ob-muted">لا توجد تقييمات بعد.</Text>
               )}
             </Section>
+
+            {/* Phase 10: report or block (clients viewing someone else's profile). */}
+            {state?.role === 'client' && state.craftsman?.id !== id ? (
+              <View className="items-center gap-2 border-t pt-5" style={{ borderColor: colors.ob.border }}>
+                {confirmBlock ? (
+                  <>
+                    <Text className="text-center font-tajawal-medium text-[13.5px] text-ob-text">
+                      حظر هذا الحرفي؟ لن يظهر لك ولن يتمكن أحدكما من مراسلة الآخر.
+                    </Text>
+                    <View className="flex-row-reverse gap-6">
+                      <Pressable onPress={block} accessibilityRole="button" hitSlop={8}>
+                        <Text className="font-tajawal-bold text-[14px] text-ob-danger">نعم، احظره</Text>
+                      </Pressable>
+                      <Pressable onPress={() => setConfirmBlock(false)} accessibilityRole="button" hitSlop={8}>
+                        <Text className="font-tajawal-bold text-[14px] text-ob-muted">إلغاء</Text>
+                      </Pressable>
+                    </View>
+                  </>
+                ) : (
+                  <View className="flex-row-reverse gap-6">
+                    <Pressable
+                      onPress={() => router.push({ pathname: '/report', params: { type: 'craftsman', id: id! } })}
+                      accessibilityRole="button"
+                      hitSlop={8}>
+                      <Text className="font-tajawal-bold text-[13.5px] text-ob-muted">إبلاغ عن الملف</Text>
+                    </Pressable>
+                    <Pressable onPress={() => setConfirmBlock(true)} accessibilityRole="button" hitSlop={8}>
+                      <Text className="font-tajawal-bold text-[13.5px] text-ob-danger">حظر</Text>
+                    </Pressable>
+                  </View>
+                )}
+                {blockError ? <Text className="text-center font-tajawal text-[12.5px] text-ob-danger">{blockError}</Text> : null}
+              </View>
+            ) : null}
           </View>
         </ScrollView>
 

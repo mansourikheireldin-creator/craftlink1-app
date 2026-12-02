@@ -443,6 +443,54 @@ export const craftsmanCertificates = pgTable("craftsman_certificates", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+// ---------- Phase 10: safety ----------
+
+/** A user blocked another: neither can chat with the other, and they are hidden from each other. */
+export const blocks = pgTable(
+  "blocks",
+  {
+    blockerUserId: uuid("blocker_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    blockedUserId: uuid("blocked_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.blockerUserId, t.blockedUserId] }),
+    check("blocks_not_self", sql`${t.blockerUserId} <> ${t.blockedUserId}`),
+    index("blocks_blocked_idx").on(t.blockedUserId),
+  ],
+);
+
+export const REPORT_TARGETS = ["craftsman", "job", "message", "review", "user"] as const;
+export type ReportTarget = (typeof REPORT_TARGETS)[number];
+export const REPORT_REASONS = ["spam", "fraud", "abuse", "inappropriate", "other"] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+
+/** A user's report, reviewed later by an admin (Phase 11). */
+export const reports = pgTable(
+  "reports",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    reporterUserId: uuid("reporter_user_id").references(() => users.id, { onDelete: "set null" }),
+    targetType: text("target_type", { enum: REPORT_TARGETS }).notNull(),
+    targetId: uuid("target_id").notNull(),
+    reason: text("reason", { enum: REPORT_REASONS }).notNull(),
+    details: text("details"),
+    status: text("status", { enum: ["open", "resolved", "dismissed"] }).notNull().default("open"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("reports_target_type", sql`${t.targetType} in ('craftsman', 'job', 'message', 'review', 'user')`),
+    check("reports_reason", sql`${t.reason} in ('spam', 'fraud', 'abuse', 'inappropriate', 'other')`),
+    check("reports_status", sql`${t.status} in ('open', 'resolved', 'dismissed')`),
+    check("reports_details_length", sql`${t.details} is null or char_length(${t.details}) between 1 and 500`),
+    index("reports_status_idx").on(t.status, t.createdAt),
+  ],
+);
+
 // ---------- Phase 8: reviews ----------
 
 /** The client's review of a completed offer: one per offer, 1–5 stars and optional text. */

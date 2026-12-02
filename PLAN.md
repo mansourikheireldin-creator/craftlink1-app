@@ -111,7 +111,7 @@ Legend: `- [ ]` to do · `- [x]` done
 - [x] Chat can start from a profile or from an accepted offer (linked to the job)
 - [ ] Inngest: push notification for each new message, idempotent by event ID
 - [x] Read receipts (`read_at`)
-- [ ] Blocked users cannot message each other
+- [x] Blocked users cannot message each other
 
 ## Phase 8: Job completion and reviews
 - [x] Either side marks an accepted job as done, and the other confirms (per accepted offer); the job completes when all accepted offers are done
@@ -126,8 +126,8 @@ Legend: `- [ ]` to do · `- [x]` done
 - [x] Verified badge in the directory and on the profile
 
 ## Phase 10: Safety
-- [ ] Report a profile, job, message or review (with a reason)
-- [ ] Block and unblock users (blocked users are hidden and cannot chat)
+- [x] Report a profile, job or user from a chat (with a reason); reports wait for the admin panel (reporting a single message or review: later)
+- [x] Block and unblock users (blocked users are hidden from search and job matching and cannot chat); unblock in الخصوصية والأمان
 - [ ] Safety notice for clients aged 15–17 and when inviting a craftsman home
 
 ## Phase 11: Admin panel (Next.js)

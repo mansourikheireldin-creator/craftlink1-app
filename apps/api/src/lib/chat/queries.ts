@@ -10,6 +10,7 @@ import {
   type MessageKind,
   type User,
 } from "@/db/schema";
+import { blockedBetween } from "@/lib/safety";
 
 /** Which side of a conversation the signed-in user is on. */
 export type Side = "client" | "craftsman";
@@ -19,6 +20,8 @@ export type ConversationRef = {
   side: Side;
   clientUserId: string;
   craftsmanProfileId: string;
+  /** The other person's user id (for blocks and reports). */
+  counterpartUserId: string;
 };
 
 /**
@@ -42,7 +45,13 @@ export async function loadConversation(id: string, user: User): Promise<Conversa
   const isCraftsman = row.craftsmanUserId === user.id;
   if (!isClient && !isCraftsman) return null;
   const side: Side = isClient && isCraftsman ? (user.role === "craftsman" ? "craftsman" : "client") : isClient ? "client" : "craftsman";
-  return { id: row.id, side, clientUserId: row.clientUserId, craftsmanProfileId: row.craftsmanProfileId };
+  return {
+    id: row.id,
+    side,
+    clientUserId: row.clientUserId,
+    craftsmanProfileId: row.craftsmanProfileId,
+    counterpartUserId: side === "client" ? row.craftsmanUserId : row.clientUserId,
+  };
 }
 
 /** The other person, as shown in the conversation header and list. */
@@ -53,6 +62,8 @@ export type ConversationSummary = {
   counterpart: Counterpart;
   lastMessage: { kind: MessageKind; body: string | null; mine: boolean; createdAt: string } | null;
   unreadCount: number;
+  /** Phase 10: either side blocked the other; the chat is read-only. */
+  blocked: boolean;
   /** My messages up to this time have been read by the other side (read receipts). */
   readUpTo: string | null;
   updatedAt: string;
@@ -76,6 +87,7 @@ function summaryQuery(userId: string) {
       lastKind: sql<MessageKind | null>`(select ${messages.kind} from ${messages} where ${messages.conversationId} = ${conversations.id} order by ${messages.createdAt} desc limit 1)`,
       lastBody: sql<string | null>`(select ${messages.body} from ${messages} where ${messages.conversationId} = ${conversations.id} order by ${messages.createdAt} desc limit 1)`,
       lastSender: sql<string | null>`(select ${messages.senderUserId} from ${messages} where ${messages.conversationId} = ${conversations.id} order by ${messages.createdAt} desc limit 1)`,
+      blocked: sql<boolean>`${blockedBetween(conversations.clientUserId, craftsmanProfiles.userId)}`,
       unread: sql<number>`(select count(*)::int from ${messages} where ${messages.conversationId} = ${conversations.id} and ${messages.senderUserId} <> ${userId} and ${messages.readAt} is null)`,
       readUpTo: sql<string | null>`(select max(${messages.createdAt}) from ${messages} where ${messages.conversationId} = ${conversations.id} and ${messages.senderUserId} = ${userId} and ${messages.readAt} is not null)`,
     })
@@ -104,6 +116,7 @@ function toSummary(r: SummaryRow, side: Side, userId: string): ConversationSumma
         ? { kind: r.lastKind, body: r.lastBody, mine: r.lastSender === userId, createdAt: r.lastMessageAt.toISOString() }
         : null,
     unreadCount: Number(r.unread),
+    blocked: Boolean(r.blocked),
     readUpTo: r.readUpTo ? new Date(r.readUpTo).toISOString() : null,
     updatedAt: (r.lastMessageAt ?? r.createdAt).toISOString(),
   };
@@ -116,7 +129,8 @@ export async function listConversations(user: User, side: Side, craftsmanProfile
       ? eq(conversations.clientUserId, user.id)
       : eq(conversations.craftsmanProfileId, craftsmanProfileId ?? "00000000-0000-0000-0000-000000000000");
   const rows = await summaryQuery(user.id)
-    .where(where)
+    // Blocked pairs disappear from each other's list.
+    .where(and(where, sql`not ${blockedBetween(conversations.clientUserId, craftsmanProfiles.userId)}`))
     .orderBy(desc(sql`coalesce(${conversations.lastMessageAt}, ${conversations.createdAt})`))
     .limit(100);
   return rows.map((r) => toSummary(r, side, user.id));

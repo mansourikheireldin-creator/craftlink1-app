@@ -34,6 +34,7 @@ import {
 } from '@/lib/chat';
 import { imageUrl } from '@/lib/image-url';
 import { describeSaveError } from '@/lib/onboarding/errors';
+import { blockUser } from '@/lib/safety';
 import { reportUploadFailure, uploadImages, UploadError, withDevCode } from '@/lib/uploads';
 
 const IMAGE = 220;
@@ -96,6 +97,19 @@ export default function ChatScreen() {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [attachOpen, setAttachOpen] = useState(false);
+  const [confirmBlock, setConfirmBlock] = useState(false);
+  const [blockedNow, setBlockedNow] = useState(false);
+
+  const block = async () => {
+    if (!id) return;
+    try {
+      await blockUser(await getToken(), { conversationId: id });
+      setBlockedNow(true);
+      setConfirmBlock(false);
+    } catch (err) {
+      setSendError(describeSaveError(err, 'block'));
+    }
+  };
   /** Newest message time seen, for `?after=` polling. */
   const last = useRef<string | undefined>(undefined);
 
@@ -173,6 +187,7 @@ export default function ChatScreen() {
   const c = conversation?.counterpart;
   const [first, ...rest] = (c?.name ?? '').split(' ');
   const readUpTo = conversation?.readUpTo ?? null;
+  const blocked = blockedNow || conversation?.blocked === true;
 
   if (!conversation) {
     return (
@@ -198,6 +213,34 @@ export default function ChatScreen() {
           </Pressable>
         ) : null}
 
+        <View className="flex-row-reverse items-center justify-end gap-5 px-5 py-2">
+          {confirmBlock ? (
+            <>
+              <Text className="flex-1 text-right font-tajawal-medium text-[13px] text-ob-text">حظر هذا الشخص؟ لن يتمكن أحدكما من مراسلة الآخر.</Text>
+              <Pressable onPress={block} accessibilityRole="button" hitSlop={8}>
+                <Text className="font-tajawal-bold text-[13.5px] text-ob-danger">حظر</Text>
+              </Pressable>
+              <Pressable onPress={() => setConfirmBlock(false)} accessibilityRole="button" hitSlop={8}>
+                <Text className="font-tajawal-bold text-[13.5px] text-ob-muted">إلغاء</Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <Pressable
+                onPress={() => router.push({ pathname: '/report', params: { type: 'user', id: id! } })}
+                accessibilityRole="button"
+                hitSlop={8}>
+                <Text className="font-tajawal-bold text-[13px] text-ob-muted">إبلاغ</Text>
+              </Pressable>
+              {!blocked ? (
+                <Pressable onPress={() => setConfirmBlock(true)} accessibilityRole="button" hitSlop={8}>
+                  <Text className="font-tajawal-bold text-[13px] text-ob-danger">حظر</Text>
+                </Pressable>
+              ) : null}
+            </>
+          )}
+        </View>
+
         <FlatList
           data={[...messages].reverse()}
           inverted
@@ -213,7 +256,16 @@ export default function ChatScreen() {
         />
 
         {sendError ? <Text className="px-5 pb-1 text-right font-tajawal-medium text-[13px] text-ob-danger">{sendError}</Text> : null}
-        {attachOpen ? (
+        {blocked ? (
+          <View
+            className="items-center border-t bg-ob-card px-5 pt-3"
+            style={{ borderColor: colors.ob.border, paddingBottom: Math.max(insets.bottom, 12) }}>
+            <Text className="text-center font-tajawal-medium text-[14px] text-ob-muted">
+              لا يمكن المراسلة في هذه المحادثة. يمكنك إلغاء الحظر من «الخصوصية والأمان».
+            </Text>
+          </View>
+        ) : null}
+        {!blocked && attachOpen ? (
           <View className="flex-row-reverse gap-3 border-t bg-ob-card px-4 py-3" style={{ borderColor: colors.ob.border }}>
             <Pressable
               onPress={sendPhoto}
@@ -233,6 +285,7 @@ export default function ChatScreen() {
             </Pressable>
           </View>
         ) : null}
+        {blocked ? null : (
         <View
           className="flex-row-reverse items-end gap-2 border-t bg-ob-card px-3 pt-2"
           style={{ borderColor: colors.ob.border, paddingBottom: Math.max(insets.bottom, 10) }}>
@@ -269,6 +322,7 @@ export default function ChatScreen() {
             <Icon ios="paperplane.fill" material="send" size={20} color="#FFFFFF" />
           </Pressable>
         </View>
+        )}
       </KeyboardAvoidingView>
     </ClientScreen>
   );

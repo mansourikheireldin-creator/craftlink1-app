@@ -1,0 +1,74 @@
+import { useAuth } from '@clerk/expo';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+
+import { ClientScreen } from '@/components/directory/client-screen';
+import { EmptyState, LOAD_ERROR, LoadingRow } from '@/components/directory/ui';
+import { colors } from '@/constants/colors';
+import { useLoad } from '@/lib/directory';
+import { describeSaveError } from '@/lib/onboarding/errors';
+import { fetchBlocked, unblockUser, type BlockedUser } from '@/lib/safety';
+
+const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+/** Phase 10: "الخصوصية والأمان" — the people you blocked, and unblocking them. */
+export default function PrivacyScreen() {
+  const { getToken } = useAuth();
+  const [version, setVersion] = useState(0);
+  const list = useLoad(`blocked-${version}`, fetchBlocked);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const unblock = async (u: BlockedUser) => {
+    if (busy) return;
+    setBusy(u.userId);
+    setError(null);
+    try {
+      await unblockUser(await getToken(), u.userId);
+      setVersion((n) => n + 1);
+    } catch (err) {
+      setError(describeSaveError(err, 'unblock'));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <ClientScreen title="الخصوصية والأمان" onBack={back}>
+      <ScrollView contentContainerClassName="grow px-5 pb-8 pt-4">
+        <Text className="mb-1 text-right font-tajawal-bold text-[16px] text-ob-text">المستخدمون المحظورون</Text>
+        <Text className="mb-3 text-right font-tajawal text-[13.5px] leading-[21px] text-ob-muted">
+          لا يستطيع من حظرته مراسلتك، ولا يرى أحدكما الآخر في البحث والطلبات.
+        </Text>
+        {error ? <Text className="mb-2 text-right font-tajawal-medium text-[13px] text-ob-danger">{error}</Text> : null}
+        {list.data && list.data.length > 0 ? (
+          <View className="overflow-hidden rounded-[16px] border bg-ob-card" style={{ borderColor: colors.ob.border }}>
+            {list.data.map((u, i) => (
+              <View
+                key={u.userId}
+                className={`min-h-[56px] flex-row-reverse items-center gap-3 px-4 ${i ? 'border-t' : ''}`}
+                style={{ borderColor: colors.ob.border }}>
+                <Text className="flex-1 text-right font-tajawal-medium text-[15px] text-ob-text">{u.name}</Text>
+                <Pressable
+                  onPress={() => unblock(u)}
+                  disabled={busy !== null}
+                  accessibilityRole="button"
+                  accessibilityLabel={`إلغاء حظر ${u.name}`}
+                  className="rounded-full border border-ob-teal px-3 py-1.5 active:opacity-70">
+                  <Text className="font-tajawal-bold text-[13px] text-ob-teal">{busy === u.userId ? '…' : 'إلغاء الحظر'}</Text>
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        ) : list.loading && !list.data ? (
+          <LoadingRow />
+        ) : list.error && !list.data ? (
+          <EmptyState {...LOAD_ERROR} action={{ label: 'إعادة المحاولة', onPress: list.reload }} />
+        ) : (
+          <Text className="text-right font-tajawal text-[14px] text-ob-muted">لم تحظر أحداً.</Text>
+        )}
+      </ScrollView>
+    </ClientScreen>
+  );
+}

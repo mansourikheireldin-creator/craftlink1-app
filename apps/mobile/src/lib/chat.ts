@@ -21,6 +21,8 @@ export type ConversationSummary = {
   counterpart: { name: string; photoPath: string | null; craftAr: string | null; craftsmanId: string | null };
   lastMessage: { kind: MessageKind; body: string | null; mine: boolean; createdAt: string } | null;
   unreadCount: number;
+  /** Phase 10: either side blocked the other; the chat is read-only. Optional for older APIs. */
+  blocked?: boolean;
   /** My messages up to this time have been read by the other side. */
   readUpTo: string | null;
   updatedAt: string;

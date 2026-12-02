@@ -6,6 +6,7 @@ import { listConversations } from "@/lib/chat/queries";
 import { ApiError, handler, json, preflight, readJson } from "@/lib/http";
 import { requireCraftsman } from "@/lib/jobs/craftsman-queries";
 import { requireClient } from "@/lib/jobs/queries";
+import { isBlocked } from "@/lib/blocks";
 import { ensureUser } from "@/lib/users";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -44,6 +45,7 @@ export const POST = handler("POST /api/conversations", async (req) => {
   ]);
   if (!craftsman) throw new ApiError(404, "not_found");
   if (craftsman.userId === user.id) throw new ApiError(409, "own_profile");
+  if (await isBlocked(user.id, craftsman.userId)) throw new ApiError(403, "blocked");
   if (jobId && !job) throw new ApiError(404, "job_not_found");
 
   const [conversation] = await db

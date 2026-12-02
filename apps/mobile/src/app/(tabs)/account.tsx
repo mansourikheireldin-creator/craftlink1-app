@@ -20,7 +20,7 @@ type Row = {
 
 const ROWS: Row[] = [
   { label: 'الملف الشخصي', ios: 'person', material: 'person', href: '/edit-profile' },
-  { label: 'الخصوصية والأمان', ios: 'lock', material: 'lock' },
+  { label: 'الخصوصية والأمان', ios: 'lock', material: 'lock', href: '/privacy' },
   { label: 'اللغة', ios: 'globe', material: 'language' },
   { label: 'الدعم والمساعدة', ios: 'questionmark.circle', material: 'help' },
 ];

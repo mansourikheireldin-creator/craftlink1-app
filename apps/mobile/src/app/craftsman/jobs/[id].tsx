@@ -231,6 +231,13 @@ export default function CraftsmanJobScreen() {
           {date}
         </Text>
         <Text className="mt-3 text-right font-tajawal text-[15.5px] leading-[26px] text-ob-text">{job.description}</Text>
+        <Pressable
+          onPress={() => router.push({ pathname: '/report', params: { type: 'job', id: job.id } })}
+          accessibilityRole="button"
+          hitSlop={8}
+          className="mt-2 self-start">
+          <Text className="font-tajawal-medium text-[12.5px] text-ob-muted">إبلاغ عن الطلب</Text>
+        </Pressable>
 
         {offer && offer.status !== 'pending' ? (
           <View className="mt-5 rounded-[14px] bg-ob-tealSoft px-4 py-3">
