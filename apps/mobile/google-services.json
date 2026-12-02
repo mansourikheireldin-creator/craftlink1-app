@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "757797891849",
+    "project_id": "craftlink-99c21",
+    "storage_bucket": "craftlink-99c21.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:757797891849:android:1f990af4600059a2f52dd8",
+        "android_client_info": {
+          "package_name": "com.mansouriilyes.craftlink"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAASiCu6IW5E8X-K-PgcEDyBAirr8O-6rw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
