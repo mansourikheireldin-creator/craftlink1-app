@@ -32,6 +32,32 @@ function cleanText(value: string): string {
 
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
+/** PUT /api/craftsman/jobs/:id/offer: a craftsman's estimate and message. */
+export type OfferInput = { priceDzd: number; message: string };
+export const PRICE_MAX = 10_000_000;
+export const OFFER_MESSAGE_MAX = 500;
+
+export function validateOffer(body: unknown): { ok: true; value: OfferInput } | { ok: false; errors: { field: string; code: string }[] } {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return { ok: false, errors: [{ field: "body", code: "invalid_body" }] };
+  }
+  const input = body as Record<string, unknown>;
+  const errors: { field: string; code: string }[] = [];
+
+  const price = input.priceDzd;
+  if (price === undefined || price === null) errors.push({ field: "priceDzd", code: "required" });
+  else if (!Number.isInteger(price) || (price as number) < 1 || (price as number) > PRICE_MAX) {
+    errors.push({ field: "priceDzd", code: "invalid" });
+  }
+
+  const message = typeof input.message === "string" ? cleanText(input.message) : "";
+  if (!message) errors.push({ field: "message", code: "required" });
+  else if ([...message].length > OFFER_MESSAGE_MAX) errors.push({ field: "message", code: "too_long" });
+
+  if (errors.length) return { ok: false, errors };
+  return { ok: true, value: { priceDzd: price as number, message } };
+}
+
 export function validateJob(
   body: unknown,
   catalog: Catalog,

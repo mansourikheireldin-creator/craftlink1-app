@@ -29,7 +29,7 @@ export async function apiRequest<T>(
     token,
     method = 'GET',
     body,
-  }: { token: string | null; method?: 'GET' | 'PUT' | 'POST'; body?: unknown },
+  }: { token: string | null; method?: 'GET' | 'PUT' | 'POST' | 'DELETE'; body?: unknown },
 ): Promise<T> {
   if (!API_URL) throw new Error('Missing EXPO_PUBLIC_API_URL — add it to .env (see .env.example).');
   if (!token) throw new ApiRequestError(401, 'unauthenticated');
