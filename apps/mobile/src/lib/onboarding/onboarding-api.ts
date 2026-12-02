@@ -13,6 +13,8 @@ export type CraftsmanSummary = {
   primaryCraft: { slug: string; nameAr: string };
   otherCraftName: string | null;
   specialtiesCount: number;
+  /** Specialty craft slugs (never the primary one). */
+  specialties: string[];
   mainCommune: { slug: string; nameAr: string };
   servedCommunesCount: number;
   workingDaysCount: number;
@@ -143,6 +145,13 @@ export type ClientProfileEditInput = Omit<ClientProfileInput, 'birthDate'>;
 
 export async function saveClientProfileEdit(token: string | null, input: ClientProfileEditInput) {
   return (await apiRequest<StateResponse>('/api/client/profile', { token, method: 'PUT', body: input })).state;
+}
+
+/** Crafts edit (PUT /api/craftsman/crafts), replaced together. */
+export type CraftsInput = Pick<CraftsmanProfileInput, 'primaryCraft' | 'specialties' | 'otherCraftName'>;
+
+export async function saveCrafts(token: string | null, input: CraftsInput) {
+  return (await apiRequest<StateResponse>('/api/craftsman/crafts', { token, method: 'PUT', body: input })).state;
 }
 
 /** PUT /api/account/mode: switch the active mode (or start "become a craftsman"). */

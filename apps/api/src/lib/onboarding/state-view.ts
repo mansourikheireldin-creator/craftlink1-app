@@ -14,6 +14,8 @@ export type CraftsmanSummary = {
   /** The typed craft name when "other" was chosen (as primary or specialty). */
   otherCraftName: string | null;
   specialtiesCount: number;
+  /** Specialty craft slugs (never the primary one), for the crafts editor. */
+  specialties: string[];
   mainCommune: { slug: string; nameAr: string };
   servedCommunesCount: number;
   workingDaysCount: number;

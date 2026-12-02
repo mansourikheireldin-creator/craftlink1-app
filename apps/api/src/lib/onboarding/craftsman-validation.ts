@@ -147,6 +147,50 @@ export function validateProfileEdit(
   return { ok: true, value: { bio, photo, portfolio } };
 }
 
+/** Primary craft, specialties and the typed "other" name: shared by onboarding and the Phase 5 edit. */
+export type CraftsInput = Pick<CraftsmanProfileInput, "primaryCraft" | "specialties" | "otherCraftName">;
+
+function checkCrafts(
+  input: Record<string, unknown>,
+  catalog: Pick<Catalog, "crafts">,
+  errors: CraftsmanFieldError[],
+): CraftsInput {
+  const primaryCraft = typeof input.primaryCraft === "string" ? input.primaryCraft : "";
+  if (!primaryCraft) errors.push({ field: "primaryCraft", code: "required" });
+  else if (!catalog.crafts.has(primaryCraft)) errors.push({ field: "primaryCraft", code: "not_found" });
+
+  const specialtiesRaw = input.specialties === undefined ? [] : stringList(input.specialties);
+  let specialties: string[] = [];
+  if (!specialtiesRaw) {
+    errors.push({ field: "specialties", code: "invalid" });
+  } else {
+    // The primary craft is not also a specialty.
+    specialties = specialtiesRaw.filter((s) => s !== primaryCraft);
+    if (specialties.some((s) => !catalog.crafts.has(s))) errors.push({ field: "specialties", code: "not_found" });
+    else if (specialties.length > MAX_SPECIALTIES) errors.push({ field: "specialties", code: "too_many" });
+  }
+
+  const needsOther = primaryCraft === OTHER_CRAFT || specialties.includes(OTHER_CRAFT);
+  let otherCraftName: string | null = null;
+  if (needsOther) {
+    otherCraftName = validName(errors, "otherCraftName", input.otherCraftName, OTHER_CRAFT_MAX);
+  }
+  return { primaryCraft, specialties, otherCraftName };
+}
+
+/** PUT /api/craftsman/crafts: primary craft, specialties and "other" name, replaced together. */
+export function validateCraftsEdit(
+  body: unknown,
+  catalog: Pick<Catalog, "crafts">,
+): { ok: true; value: CraftsInput } | { ok: false; errors: CraftsmanFieldError[] } {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return { ok: false, errors: [{ field: "body", code: "invalid_body" }] };
+  }
+  const errors: CraftsmanFieldError[] = [];
+  const value = checkCrafts(body as Record<string, unknown>, catalog, errors);
+  return errors.length ? { ok: false, errors } : { ok: true, value };
+}
+
 /** Service area and working hours: shared by onboarding and the Phase 5 edit. */
 export type AreaHoursInput = Pick<CraftsmanProfileInput, "mainCommune" | "servedCommunes" | "workingHours">;
 
@@ -263,27 +307,7 @@ export function validateCraftsmanProfile(
     errors.push({ field: "qualification", code: qualification === undefined ? "required" : "invalid" });
   }
 
-  // --- Crafts ---
-  const primaryCraft = typeof input.primaryCraft === "string" ? input.primaryCraft : "";
-  if (!primaryCraft) errors.push({ field: "primaryCraft", code: "required" });
-  else if (!catalog.crafts.has(primaryCraft)) errors.push({ field: "primaryCraft", code: "not_found" });
-
-  const specialtiesRaw = input.specialties === undefined ? [] : stringList(input.specialties);
-  let specialties: string[] = [];
-  if (!specialtiesRaw) {
-    errors.push({ field: "specialties", code: "invalid" });
-  } else {
-    // The primary craft is not also a specialty.
-    specialties = specialtiesRaw.filter((s) => s !== primaryCraft);
-    if (specialties.some((s) => !catalog.crafts.has(s))) errors.push({ field: "specialties", code: "not_found" });
-    else if (specialties.length > MAX_SPECIALTIES) errors.push({ field: "specialties", code: "too_many" });
-  }
-
-  const needsOther = primaryCraft === OTHER_CRAFT || specialties.includes(OTHER_CRAFT);
-  let otherCraftName: string | null = null;
-  if (needsOther) {
-    otherCraftName = validName(errors, "otherCraftName", input.otherCraftName, OTHER_CRAFT_MAX);
-  }
+  const { primaryCraft, specialties, otherCraftName } = checkCrafts(input, catalog, errors);
 
   const { mainCommune, servedCommunes, workingHours } = checkAreaHours(input, catalog, errors);
 

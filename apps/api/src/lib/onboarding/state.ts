@@ -79,6 +79,7 @@ export async function loadCraftsmanSummary(userId: string): Promise<LoadedCrafts
     primaryCraft: { slug: primary?.slug ?? "other", nameAr: primary?.nameAr ?? "" },
     otherCraftName: craftRows.find((c) => c.customName)?.customName ?? null,
     specialtiesCount: craftRows.filter((c) => !c.isPrimary).length,
+    specialties: craftRows.filter((c) => !c.isPrimary).map((c) => c.slug),
     mainCommune: { slug: row.mainCommuneSlug, nameAr: row.mainCommuneAr },
     servedCommunesCount: served.length,
     workingDaysCount: days.length,

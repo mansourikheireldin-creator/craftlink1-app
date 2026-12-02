@@ -73,6 +73,12 @@ export default function CraftsmanMoreScreen() {
 
         <View className="mt-4 overflow-hidden rounded-[16px] border bg-ob-card" style={{ borderColor: colors.ob.border }}>
           <Row
+            label="حرفتي وتخصصاتي"
+            icon={{ ios: 'hammer', material: 'construction' }}
+            onPress={() => router.push('/craftsman/edit-crafts')}
+          />
+          <View className="h-px" style={{ backgroundColor: colors.ob.border }} />
+          <Row
             label="البلديات وأوقات العمل"
             icon={{ ios: 'calendar', material: 'calendar_month' }}
             onPress={() => router.push('/craftsman/edit-area')}

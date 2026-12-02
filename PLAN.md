@@ -86,7 +86,7 @@ Legend: `- [ ]` to do · `- [x]` done
 - [x] Craftsman home: greeting, availability, profile-completeness card, preview of the public profile
 - [x] Edit the craftsman's photo, bio and portfolio (signed ImageKit uploads)
 - [x] Edit craftsman communes and hours; edit client names and public phone (birth date stays fixed: it decides the age rules)
-- [ ] Edit the craftsman's crafts (primary and specialties)
+- [x] Edit the craftsman's crafts (primary and specialties)
 - [x] One account can be both client and craftsman: "Become a craftsman" from حسابي (adults only; `users.role` is the active mode)
 - [x] Switch between client and craftsman mode (a craftsman switching to client gets a client profile from their own details)
 - [x] Show or hide the public phone number (stored; craftsmen see it once requests and chats exist)

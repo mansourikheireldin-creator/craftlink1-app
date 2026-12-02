@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   validateAreaHoursEdit,
+  validateCraftsEdit,
   validateCraftsmanProfile,
   validateProfileEdit,
   type Catalog,
@@ -180,6 +181,20 @@ describe("validateCraftsmanProfile", () => {
     assert.ok(!bad.ok);
     assert.deepEqual(bad.errors.map((e) => `${e.field}:${e.code}`), ["bio:too_long", "photo:invalid"]);
     assert.ok(!validateProfileEdit([]).ok);
+  });
+
+  it("validates a crafts edit with the onboarding rules", () => {
+    const ok = validateCraftsEdit({ primaryCraft: "plumber", specialties: ["plumber", "painter"] }, catalog);
+    assert.ok(ok.ok);
+    assert.deepEqual(ok.value, { primaryCraft: "plumber", specialties: ["painter"], otherCraftName: null });
+
+    const other = validateCraftsEdit({ primaryCraft: "electrician", specialties: ["other"], otherCraftName: " صيانة المسابح " }, catalog);
+    assert.ok(other.ok && other.value.otherCraftName === "صيانة المسابح");
+
+    const bad = validateCraftsEdit({ primaryCraft: "pilot", specialties: ["other"] }, catalog);
+    assert.ok(!bad.ok);
+    assert.deepEqual(bad.errors.map((e) => `${e.field}:${e.code}`), ["primaryCraft:not_found", "otherCraftName:required"]);
+    assert.ok(!validateCraftsEdit(null, catalog).ok);
   });
 
   it("validates an area/hours edit with the onboarding rules", () => {

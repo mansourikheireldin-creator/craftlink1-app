@@ -10,6 +10,7 @@ import {
   saveAvailability,
   saveClientProfile,
   saveClientProfileEdit,
+  saveCrafts,
   saveProfessionalProfile,
   saveRole,
   submitCraftsmanProfile,
@@ -17,6 +18,7 @@ import {
   type AreaHoursInput,
   type ClientProfileEditInput,
   type ClientProfileInput,
+  type CraftsInput,
   type CraftsmanProfileInput,
   type OnboardingState,
   type ProfessionalProfileInput,
@@ -61,6 +63,8 @@ type OnboardingContextValue = {
    * ("become a craftsman"); the root layout's guards follow the new state.
    */
   switchMode: (role: Role) => Promise<OnboardingState>;
+  /** Saves the craftsman's primary craft and specialties (Phase 5). */
+  saveCrafts: (input: CraftsInput) => Promise<OnboardingState>;
   /** Leaves the success screen; the root layout's guards then open the role's home. */
   finishWelcome: () => void;
 };
@@ -186,6 +190,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     saveAreaHours: async (input) => apply(await saveAreaHours(await getToken(), input)),
     saveClientEdits: async (input) => apply(await saveClientProfileEdit(await getToken(), input)),
     switchMode: async (role) => apply(await switchMode(await getToken(), role)),
+    saveCrafts: async (input) => apply(await saveCrafts(await getToken(), input)),
     finishWelcome: () => {
       if (userId) patch(userId, { showWelcome: false });
     },
