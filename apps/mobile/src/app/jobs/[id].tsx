@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { useStartChat } from '@/components/chat/use-start-chat';
 import { Avatar } from '@/components/directory/avatar';
 import { ClientScreen } from '@/components/directory/client-screen';
 import { EmptyState, LOAD_ERROR, LoadingRow } from '@/components/directory/ui';
@@ -50,16 +51,19 @@ function Button({
 
 function OfferCard({
   offer,
+  jobId,
   canAccept,
   busy,
   onAccept,
 }: {
   offer: JobOffer;
+  jobId: string;
   canAccept: boolean;
   busy: boolean;
   onAccept: (closeOthers: boolean) => void;
 }) {
   const [choosing, setChoosing] = useState(false);
+  const chat = useStartChat();
   const c = offer.craftsman;
   const accepted = offer.status === 'accepted';
   return (
@@ -83,7 +87,16 @@ function OfferCard({
       <Text className="text-right font-tajawal text-[14.5px] leading-[23px] text-ob-text">{offer.message}</Text>
 
       {accepted ? (
-        <Text className="text-right font-tajawal-bold text-[14px] text-ob-teal">✓ قبلت هذا العرض</Text>
+        <View className="gap-2">
+          <Text className="text-right font-tajawal-bold text-[14px] text-ob-teal">✓ قبلت هذا العرض</Text>
+          <Button
+            label={chat.busy ? 'جارٍ الفتح…' : 'مراسلة الحرفي'}
+            tone="secondary"
+            disabled={chat.busy}
+            onPress={() => chat.start(c.id, jobId)}
+          />
+          {chat.error ? <Text className="text-right font-tajawal-medium text-[12.5px] text-ob-danger">{chat.error}</Text> : null}
+        </View>
       ) : canAccept ? (
         choosing ? (
           <View className="gap-2">
@@ -182,6 +195,7 @@ export default function MyJobScreen() {
               <OfferCard
                 key={offer.id}
                 offer={offer}
+                jobId={job.id}
                 canAccept={active}
                 busy={busy}
                 onAccept={(closeOthers) => act((token) => acceptOffer(token, job.id, offer.id, closeOthers), 'accept_offer')}

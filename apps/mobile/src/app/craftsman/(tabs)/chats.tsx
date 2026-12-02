@@ -1,19 +1,6 @@
-import { ScrollView } from 'react-native';
+import { ConversationList } from '@/components/chat/conversation-list';
 
-import { ClientScreen } from '@/components/directory/client-screen';
-import { EmptyState } from '@/components/directory/ui';
-
-/** "المحادثات" — chat arrives in Phase 7. */
+/** "المحادثات" — the craftsman's chats with clients (Phase 7). */
 export default function CraftsmanChatsScreen() {
-  return (
-    <ClientScreen title="المحادثات">
-      <ScrollView contentContainerClassName="grow justify-center">
-        <EmptyState
-          icon={{ ios: 'bubble.left.and.bubble.right', material: 'chat' }}
-          title="لا توجد محادثات بعد"
-          message="عندما يتواصل معك العملاء ستظهر محادثاتك هنا."
-        />
-      </ScrollView>
-    </ClientScreen>
-  );
+  return <ConversationList emptyMessage="عندما يراسلك عميل أو يقبل عرضك، ستظهر المحادثة هنا." />;
 }

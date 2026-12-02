@@ -106,11 +106,11 @@ Legend: `- [ ]` to do · `- [x]` done
 - [x] Job and offer state machine enforced on the server (`lib/jobs/rules.ts`)
 
 ## Phase 7: Chat
-- [ ] Conversations list (polls about every 30 seconds) with unread counts
-- [ ] Chat screen (polls about every 4 seconds while open): text, images, location pin (opens Google or Apple Maps)
-- [ ] Chat can start from a profile or from an accepted offer (linked to the job)
+- [x] Conversations list (polls about every 30 seconds) with unread counts; client tab "المحادثات" replaces Favorites
+- [x] Chat screen (polls about every 4 seconds while open): text; image and location bubbles render (sending them from the app comes next)
+- [x] Chat can start from a profile or from an accepted offer (linked to the job)
 - [ ] Inngest: push notification for each new message, idempotent by event ID
-- [ ] Read receipts (`read_at`)
+- [x] Read receipts (`read_at`)
 - [ ] Blocked users cannot message each other
 
 ## Phase 8: Job completion and reviews

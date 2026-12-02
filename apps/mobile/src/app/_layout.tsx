@@ -100,6 +100,7 @@ function RootNavigator() {
         {/* Public craftsman profiles: clients browse them; craftsmen preview their own. */}
         <Stack.Protected guard={inApp} redirectTo={home}>
           <Stack.Screen name="craftsmen/[id]" />
+          <Stack.Screen name="chat/[id]" />
         </Stack.Protected>
         {/* Onboarding until the server reports it complete; can't be skipped by navigating. */}
         <Stack.Protected guard={inOnboarding} redirectTo={home}>

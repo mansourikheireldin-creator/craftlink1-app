@@ -5,7 +5,9 @@ import type { ReactNode } from 'react';
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useStartChat } from '@/components/chat/use-start-chat';
 import { Avatar } from '@/components/directory/avatar';
+import { useOnboarding } from '@/components/onboarding/onboarding-provider';
 import { CLIENT_MAX_WIDTH } from '@/components/directory/client-screen';
 import { AvailableBadge, experienceLabel } from '@/components/directory/craftsman-card';
 import { EmptyState, LOAD_ERROR, LoadingRow } from '@/components/directory/ui';
@@ -61,6 +63,8 @@ function RoundButton({ onPress, label, children }: { onPress: () => void; label:
 export default function CraftsmanProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
+  const { state } = useOnboarding();
+  const chat = useStartChat();
   const { width } = useWindowDimensions();
   const contentWidth = Math.min(width, CLIENT_MAX_WIDTH);
   const { data: c, error, loading, reload } = useLoad(id ? `craftsman:${id}` : null, (token) => fetchCraftsman(token, id!));
@@ -218,22 +222,32 @@ export default function CraftsmanProfileScreen() {
           </View>
         </ScrollView>
 
-        {/* Contact actions arrive with chat and job requests (Phases 6–7). */}
-        <View
-          className="gap-2 border-t bg-ob-card px-5 pt-3"
-          style={{ borderColor: colors.ob.border, paddingBottom: Math.max(insets.bottom, 12) }}>
-          <View className="flex-row-reverse gap-3" accessibilityLabel="محادثة وطلب الخدمة، متاحان قريباً">
-            <View className="h-[50px] flex-1 items-center justify-center rounded-[14px] bg-ob-teal opacity-50">
-              <Text className="font-tajawal-bold text-[16px] text-white">محادثة</Text>
+        {/* Contact actions: clients only, and never on the viewer's own craftsman profile. */}
+        {state?.role === 'client' && state.craftsman?.id !== id ? (
+          <View
+            className="gap-2 border-t bg-ob-card px-5 pt-3"
+            style={{ borderColor: colors.ob.border, paddingBottom: Math.max(insets.bottom, 12) }}>
+            <View className="flex-row-reverse gap-3">
+              <Pressable
+                onPress={() => chat.start(id!)}
+                disabled={chat.busy}
+                accessibilityRole="button"
+                className={`h-[50px] flex-1 items-center justify-center rounded-[14px] bg-ob-teal active:opacity-85 ${chat.busy ? 'opacity-60' : ''}`}>
+                <Text className="font-tajawal-bold text-[16px] text-white">{chat.busy ? 'جارٍ الفتح…' : 'محادثة'}</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => router.push('/jobs/new')}
+                accessibilityRole="button"
+                className="h-[50px] flex-1 items-center justify-center rounded-[14px] active:opacity-85"
+                style={{ backgroundColor: colors.brand.orange }}>
+                <Text className="font-tajawal-bold text-[16px] text-white">طلب الخدمة</Text>
+              </Pressable>
             </View>
-            <View
-              className="h-[50px] flex-1 items-center justify-center rounded-[14px] opacity-50"
-              style={{ backgroundColor: colors.brand.orange }}>
-              <Text className="font-tajawal-bold text-[16px] text-white">طلب الخدمة</Text>
-            </View>
+            {chat.error ? (
+              <Text className="text-center font-tajawal-medium text-[12.5px] text-ob-danger">{chat.error}</Text>
+            ) : null}
           </View>
-          <Text className="text-center font-tajawal text-[12.5px] text-ob-muted">التواصل مع الحرفيين متاح قريباً</Text>
-        </View>
+        ) : null}
       </View>
     </View>
   );

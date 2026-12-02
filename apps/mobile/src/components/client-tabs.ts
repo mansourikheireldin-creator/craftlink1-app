@@ -19,7 +19,13 @@ export type AppTab = {
 export const CLIENT_TABS: readonly AppTab[] = [
   { name: 'index', href: '/', label: 'الرئيسية', sf: { default: 'house', selected: 'house.fill' }, md: 'home' },
   { name: 'requests', href: '/requests', label: 'طلباتي', sf: { default: 'doc.text', selected: 'doc.text.fill' }, md: 'assignment' },
-  { name: 'favorites', href: '/favorites', label: 'المفضلة', sf: { default: 'heart', selected: 'heart.fill' }, md: 'favorite' },
+  {
+    name: 'chats',
+    href: '/chats',
+    label: 'المحادثات',
+    sf: { default: 'bubble.left.and.bubble.right', selected: 'bubble.left.and.bubble.right.fill' },
+    md: 'chat',
+  },
   {
     name: 'notifications',
     href: '/notifications',

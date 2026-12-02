@@ -53,6 +53,8 @@ export type ConversationSummary = {
   counterpart: Counterpart;
   lastMessage: { kind: MessageKind; body: string | null; mine: boolean; createdAt: string } | null;
   unreadCount: number;
+  /** My messages up to this time have been read by the other side (read receipts). */
+  readUpTo: string | null;
   updatedAt: string;
 };
 
@@ -75,6 +77,7 @@ function summaryQuery(userId: string) {
       lastBody: sql<string | null>`(select ${messages.body} from ${messages} where ${messages.conversationId} = ${conversations.id} order by ${messages.createdAt} desc limit 1)`,
       lastSender: sql<string | null>`(select ${messages.senderUserId} from ${messages} where ${messages.conversationId} = ${conversations.id} order by ${messages.createdAt} desc limit 1)`,
       unread: sql<number>`(select count(*)::int from ${messages} where ${messages.conversationId} = ${conversations.id} and ${messages.senderUserId} <> ${userId} and ${messages.readAt} is null)`,
+      readUpTo: sql<string | null>`(select max(${messages.createdAt}) from ${messages} where ${messages.conversationId} = ${conversations.id} and ${messages.senderUserId} = ${userId} and ${messages.readAt} is not null)`,
     })
     .from(conversations)
     .innerJoin(craftsmanProfiles, eq(craftsmanProfiles.id, conversations.craftsmanProfileId))
@@ -101,6 +104,7 @@ function toSummary(r: SummaryRow, side: Side, userId: string): ConversationSumma
         ? { kind: r.lastKind, body: r.lastBody, mine: r.lastSender === userId, createdAt: r.lastMessageAt.toISOString() }
         : null,
     unreadCount: Number(r.unread),
+    readUpTo: r.readUpTo ? new Date(r.readUpTo).toISOString() : null,
     updatedAt: (r.lastMessageAt ?? r.createdAt).toISOString(),
   };
 }
