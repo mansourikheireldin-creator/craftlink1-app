@@ -56,7 +56,8 @@ export type CraftsmanJobDetail = CraftsmanJob & {
  * posted by the craftsman's own account.
  */
 function matches(profileId: string, userId: string): SQL {
-  return sql`(${jobs.status} = 'open' and not ${jobs.offersClosed} and ${jobs.clientUserId} <> ${userId}
+  // in_progress jobs still take offers while the client keeps them open (more craftsmen wanted).
+  return sql`(${jobs.status} in ('open', 'in_progress') and not ${jobs.offersClosed} and ${jobs.clientUserId} <> ${userId}
     and exists (select 1 from ${craftsmanCrafts} where ${craftsmanCrafts.profileId} = ${profileId} and ${craftsmanCrafts.craftSlug} = ${jobs.craftSlug})
     and exists (select 1 from ${craftsmanServiceCommunes} where ${craftsmanServiceCommunes.profileId} = ${profileId} and ${craftsmanServiceCommunes.communeSlug} = ${jobs.communeSlug}))`;
 }
@@ -135,6 +136,6 @@ export async function getCraftsmanJob(jobId: string, profileId: string, userId: 
     ...toJob(row),
     photos: photos.map((p) => p.path),
     clientFirstName: client?.firstName ?? null,
-    acceptingOffers: row.status === "open" && !row.offersClosed,
+    acceptingOffers: (row.status === "open" || row.status === "in_progress") && !row.offersClosed,
   };
 }

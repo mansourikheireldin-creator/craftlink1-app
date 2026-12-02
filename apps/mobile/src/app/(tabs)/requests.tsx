@@ -18,10 +18,11 @@ function JobRow({ job }: { job: MyJob }) {
   const date = new Date(job.createdAt).toLocaleDateString('ar-DZ', { day: 'numeric', month: 'long' });
   const active = job.status === 'open' || job.status === 'in_progress';
   return (
-    <View
-      className="flex-row-reverse gap-3 rounded-[16px] border bg-ob-card p-3"
+    <Pressable
+      onPress={() => router.push({ pathname: '/jobs/[id]', params: { id: job.id } })}
+      className="flex-row-reverse gap-3 rounded-[16px] border bg-ob-card p-3 active:opacity-85"
       style={{ borderColor: colors.ob.border }}
-      accessible
+      accessibilityRole="button"
       accessibilityLabel={`${job.craft.nameAr}، ${job.commune.nameAr}، ${JOB_STATUS_LABELS[job.status]}، ${job.offersCount} عروض`}>
       {thumb ? (
         <Image source={{ uri: thumb }} style={{ width: THUMB, height: THUMB, borderRadius: 12 }} contentFit="cover" />
@@ -53,7 +54,7 @@ function JobRow({ job }: { job: MyJob }) {
           </Text>
         </View>
       </View>
-    </View>
+    </Pressable>
   );
 }
 

@@ -1,6 +1,16 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { db } from "@/db";
-import { clientProfiles, communes, crafts, jobPhotos, jobs, offers, type User } from "@/db/schema";
+import {
+  clientProfiles,
+  communes,
+  crafts,
+  craftsmanCrafts,
+  craftsmanProfiles,
+  jobPhotos,
+  jobs,
+  offers,
+  type User,
+} from "@/db/schema";
 import { ApiError } from "@/lib/http";
 
 /** Job routes for clients: the active mode must be client, with a finished client profile. */
@@ -28,7 +38,80 @@ export type MyJob = {
   createdAt: string;
 };
 
+/** An offer on the client's job, with who sent it. */
+export type JobOffer = {
+  id: string;
+  priceDzd: number;
+  message: string;
+  status: (typeof offers.$inferSelect)["status"];
+  createdAt: string;
+  craftsman: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    photoPath: string | null;
+    craftAr: string | null;
+    availableNow: boolean;
+  };
+};
+
+export type MyJobDetail = MyJob & { photos: string[]; offersClosed: boolean; offers: JobOffer[] };
+
+/** The client's own job with its live offers (pending and accepted), accepted first; null if not theirs. */
+export async function getMyJob(jobId: string, userId: string): Promise<MyJobDetail | null> {
+  const [job] = (await listMyJobsWhere(and(eq(jobs.id, jobId), eq(jobs.clientUserId, userId)))).slice(0, 1);
+  if (!job) return null;
+
+  const [meta, photos, offerRows] = await Promise.all([
+    db.query.jobs.findFirst({ where: eq(jobs.id, jobId), columns: { offersClosed: true } }),
+    db.select({ path: jobPhotos.filePath }).from(jobPhotos).where(eq(jobPhotos.jobId, jobId)).orderBy(asc(jobPhotos.position)),
+    db
+      .select({
+        id: offers.id,
+        priceDzd: offers.priceDzd,
+        message: offers.message,
+        status: offers.status,
+        createdAt: offers.createdAt,
+        craftsmanId: craftsmanProfiles.id,
+        firstName: craftsmanProfiles.firstName,
+        lastName: craftsmanProfiles.lastName,
+        photoPath: craftsmanProfiles.photoPath,
+        availableNow: craftsmanProfiles.availableNow,
+        craftAr: sql<string | null>`(select ${crafts.nameAr} from ${craftsmanCrafts} join ${crafts} on ${crafts.slug} = ${craftsmanCrafts.craftSlug} where ${craftsmanCrafts.profileId} = ${craftsmanProfiles.id} and ${craftsmanCrafts.isPrimary} limit 1)`,
+      })
+      .from(offers)
+      .innerJoin(craftsmanProfiles, eq(craftsmanProfiles.id, offers.craftsmanProfileId))
+      .where(and(eq(offers.jobId, jobId), inArray(offers.status, ["pending", "accepted"])))
+      .orderBy(sql`${offers.status} = 'accepted' desc`, asc(offers.createdAt)),
+  ]);
+
+  return {
+    ...job,
+    photos: photos.map((p) => p.path),
+    offersClosed: meta?.offersClosed ?? false,
+    offers: offerRows.map((o) => ({
+      id: o.id,
+      priceDzd: o.priceDzd,
+      message: o.message,
+      status: o.status,
+      createdAt: o.createdAt.toISOString(),
+      craftsman: {
+        id: o.craftsmanId,
+        firstName: o.firstName,
+        lastName: o.lastName,
+        photoPath: o.photoPath,
+        craftAr: o.craftAr,
+        availableNow: o.availableNow,
+      },
+    })),
+  };
+}
+
 export async function listMyJobs(userId: string): Promise<MyJob[]> {
+  return listMyJobsWhere(eq(jobs.clientUserId, userId));
+}
+
+async function listMyJobsWhere(where: SQL | undefined): Promise<MyJob[]> {
   const rows = await db
     .select({
       id: jobs.id,
@@ -46,7 +129,7 @@ export async function listMyJobs(userId: string): Promise<MyJob[]> {
     .from(jobs)
     .innerJoin(crafts, eq(crafts.slug, jobs.craftSlug))
     .innerJoin(communes, eq(communes.slug, jobs.communeSlug))
-    .where(eq(jobs.clientUserId, userId))
+    .where(where)
     .orderBy(desc(jobs.createdAt))
     .limit(50);
 

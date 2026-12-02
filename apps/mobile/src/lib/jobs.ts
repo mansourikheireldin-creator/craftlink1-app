@@ -39,6 +39,42 @@ export const JOB_STATUS_LABELS: Record<JobStatus, string> = {
   cancelled: 'ملغى',
 };
 
+export type JobOffer = {
+  id: string;
+  priceDzd: number;
+  message: string;
+  status: 'pending' | 'accepted' | 'withdrawn' | 'declined';
+  createdAt: string;
+  craftsman: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    photoPath: string | null;
+    craftAr: string | null;
+    availableNow: boolean;
+  };
+};
+
+export type MyJobDetail = MyJob & { photos: string[]; offersClosed: boolean; offers: JobOffer[] };
+
+export async function fetchMyJob(token: string | null, id: string) {
+  return (await apiRequest<{ job: MyJobDetail }>(`/api/jobs/${encodeURIComponent(id)}`, { token })).job;
+}
+
+/** Accepts an offer; closeOthers stops new offers and declines the other pending ones. */
+export async function acceptOffer(token: string | null, jobId: string, offerId: string, closeOthers: boolean) {
+  return (
+    await apiRequest<{ job: MyJobDetail }>(
+      `/api/jobs/${encodeURIComponent(jobId)}/offers/${encodeURIComponent(offerId)}/accept`,
+      { token, method: 'POST', body: { closeOthers } },
+    )
+  ).job;
+}
+
+export async function cancelJob(token: string | null, id: string) {
+  return (await apiRequest<{ job: MyJobDetail }>(`/api/jobs/${encodeURIComponent(id)}/cancel`, { token, method: 'POST' })).job;
+}
+
 export async function fetchMyJobs(token: string | null) {
   return (await apiRequest<{ jobs: MyJob[] }>('/api/jobs', { token })).jobs;
 }

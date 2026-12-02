@@ -99,11 +99,11 @@ Legend: `- [ ]` to do · `- [x]` done
 - [ ] Inngest: notify matching craftsmen (same craft and served commune) with a push notification
 - [x] Craftsman: list of open jobs that match them (craft + served commune, never their own), and job details
 - [x] Craftsman sends an offer (estimate in DZD and a message); can update or withdraw it while pending
-- [ ] Client sees offers and accepts one, which opens or links a chat
-- [ ] After accepting, ask the client: **close the other offers or keep them open**
-- [ ] If offers are kept open, the client can accept more craftsmen for the same job
-- [ ] Client can cancel a job; notify craftsmen who sent offers
-- [ ] Job and offer state machine enforced on the server
+- [x] Client sees offers and accepts one (opening a chat comes with Phase 7)
+- [x] After accepting, ask the client: **close the other offers or keep them open**
+- [x] If offers are kept open, the client can accept more craftsmen for the same job
+- [x] Client can cancel a job (pending offers declined); notifying craftsmen needs push (later)
+- [x] Job and offer state machine enforced on the server (`lib/jobs/rules.ts`)
 
 ## Phase 7: Chat
 - [ ] Conversations list (polls about every 30 seconds) with unread counts

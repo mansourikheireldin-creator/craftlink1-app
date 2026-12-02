@@ -1,0 +1,217 @@
+import { useAuth } from '@clerk/expo';
+import { Image } from 'expo-image';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
+
+import { Avatar } from '@/components/directory/avatar';
+import { ClientScreen } from '@/components/directory/client-screen';
+import { EmptyState, LOAD_ERROR, LoadingRow } from '@/components/directory/ui';
+import { SectionLabel } from '@/components/onboarding/craftsman-controls';
+import { ErrorBanner } from '@/components/onboarding/onboarding-screen';
+import { colors } from '@/constants/colors';
+import { ApiRequestError } from '@/lib/api';
+import { formatDzd } from '@/lib/craftsman-jobs';
+import { useLoad } from '@/lib/directory';
+import { imageUrl } from '@/lib/image-url';
+import { acceptOffer, cancelJob, fetchMyJob, JOB_STATUS_LABELS, type JobOffer, type MyJobDetail } from '@/lib/jobs';
+import { describeSaveError } from '@/lib/onboarding/errors';
+
+const PHOTO = 200;
+const back = () => (router.canGoBack() ? router.back() : router.replace('/requests'));
+
+function Button({
+  label,
+  onPress,
+  tone,
+  disabled,
+}: {
+  label: string;
+  onPress: () => void;
+  tone: 'primary' | 'secondary' | 'danger';
+  disabled?: boolean;
+}) {
+  const styles = {
+    primary: 'bg-ob-teal',
+    secondary: 'border border-ob-teal bg-ob-card',
+    danger: 'border border-ob-danger bg-ob-card',
+  }[tone];
+  const text = { primary: 'text-white', secondary: 'text-ob-teal', danger: 'text-ob-danger' }[tone];
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      className={`min-h-[44px] items-center justify-center rounded-[12px] px-3 active:opacity-80 ${styles} ${disabled ? 'opacity-50' : ''}`}>
+      <Text className={`text-center font-tajawal-bold text-[14.5px] ${text}`}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function OfferCard({
+  offer,
+  canAccept,
+  busy,
+  onAccept,
+}: {
+  offer: JobOffer;
+  canAccept: boolean;
+  busy: boolean;
+  onAccept: (closeOthers: boolean) => void;
+}) {
+  const [choosing, setChoosing] = useState(false);
+  const c = offer.craftsman;
+  const accepted = offer.status === 'accepted';
+  return (
+    <View
+      className="gap-3 rounded-[16px] border bg-ob-card p-4"
+      style={{ borderColor: accepted ? colors.ob.teal : colors.ob.border }}>
+      <Pressable
+        onPress={() => router.push({ pathname: '/craftsmen/[id]', params: { id: c.id } })}
+        accessibilityRole="link"
+        accessibilityLabel={`ملف ${c.firstName} ${c.lastName}`}
+        className="flex-row-reverse items-center gap-3">
+        <Avatar path={c.photoPath} firstName={c.firstName} lastName={c.lastName} size={48} />
+        <View className="flex-1">
+          <Text className="text-right font-tajawal-bold text-[15.5px] text-ob-text">
+            {c.firstName} {c.lastName}
+          </Text>
+          {c.craftAr ? <Text className="text-right font-tajawal text-[13px] text-ob-teal">{c.craftAr}</Text> : null}
+        </View>
+        <Text className="font-tajawal-extrabold text-[17px] text-ob-text">{formatDzd(offer.priceDzd)}</Text>
+      </Pressable>
+      <Text className="text-right font-tajawal text-[14.5px] leading-[23px] text-ob-text">{offer.message}</Text>
+
+      {accepted ? (
+        <Text className="text-right font-tajawal-bold text-[14px] text-ob-teal">✓ قبلت هذا العرض</Text>
+      ) : canAccept ? (
+        choosing ? (
+          <View className="gap-2">
+            <Text className="text-right font-tajawal-medium text-[13.5px] text-ob-muted">
+              هل تريد إغلاق الطلب أمام العروض الأخرى؟
+            </Text>
+            <Button label="قبول وإغلاق باقي العروض" tone="primary" disabled={busy} onPress={() => onAccept(true)} />
+            <Button label="قبول مع إبقاء العروض مفتوحة" tone="secondary" disabled={busy} onPress={() => onAccept(false)} />
+            <Pressable onPress={() => setChoosing(false)} disabled={busy} accessibilityRole="button" className="self-center py-1">
+              <Text className="font-tajawal-bold text-[13.5px] text-ob-muted">رجوع</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <Button label="قبول العرض" tone="primary" disabled={busy} onPress={() => setChoosing(true)} />
+        )
+      ) : null}
+    </View>
+  );
+}
+
+/** Phase 6: the client's request with its offers — accept one or more, or cancel the request. */
+export default function MyJobScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { getToken } = useAuth();
+  const loaded = useLoad(id ? `my-job-${id}` : null, (token) => fetchMyJob(token, id!));
+  const [updated, setUpdated] = useState<MyJobDetail | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [banner, setBanner] = useState<string | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const job = updated ?? loaded.data;
+
+  const act = async (run: (token: string | null) => Promise<MyJobDetail>, action: string) => {
+    if (busy) return;
+    setBusy(true);
+    setBanner(null);
+    try {
+      setUpdated(await run(await getToken()));
+      setConfirmCancel(false);
+    } catch (err) {
+      if (err instanceof ApiRequestError && err.status === 409) {
+        setBanner('تغيّرت حالة الطلب. حدّث الصفحة وحاول مرة أخرى.');
+        loaded.reload();
+        setUpdated(null);
+      } else setBanner(describeSaveError(err, action));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!job) {
+    return (
+      <ClientScreen title="تفاصيل الطلب" onBack={back}>
+        {loaded.error ? <EmptyState {...LOAD_ERROR} action={{ label: 'إعادة المحاولة', onPress: loaded.reload }} /> : <LoadingRow />}
+      </ClientScreen>
+    );
+  }
+
+  const active = job.status === 'open' || job.status === 'in_progress';
+  const pending = job.offers.filter((o) => o.status === 'pending').length;
+
+  return (
+    <ClientScreen title="تفاصيل الطلب" onBack={back}>
+      <ScrollView contentContainerClassName="px-5 pb-10" showsVerticalScrollIndicator={false}>
+        {job.photos.length ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-3 py-3" style={{ direction: 'rtl' }}>
+            {job.photos.map((path) => (
+              <Image
+                key={path}
+                source={{ uri: imageUrl(path, PHOTO, PHOTO) ?? '' }}
+                style={{ width: PHOTO, height: PHOTO, borderRadius: 14 }}
+                contentFit="cover"
+              />
+            ))}
+          </ScrollView>
+        ) : null}
+
+        <View className="mt-3 flex-row-reverse items-center gap-2">
+          <Text className="flex-1 text-right font-tajawal-extrabold text-[20px] text-ob-text">
+            {job.craft.nameAr} · {job.commune.nameAr}
+          </Text>
+          <Text
+            className={`rounded-full px-2.5 py-0.5 font-tajawal-bold text-[12px] ${active ? 'bg-ob-tealSoft text-ob-teal' : 'bg-ob-sand text-ob-muted'}`}>
+            {JOB_STATUS_LABELS[job.status]}
+          </Text>
+        </View>
+        <Text className="mt-3 text-right font-tajawal text-[15.5px] leading-[26px] text-ob-text">{job.description}</Text>
+        {active && job.offersClosed ? (
+          <Text className="mt-2 text-right font-tajawal-medium text-[13px] text-ob-muted">أغلقت الطلب أمام العروض الجديدة.</Text>
+        ) : null}
+
+        <SectionLabel>{job.offers.length ? `العروض (${job.offers.length})` : 'العروض'}</SectionLabel>
+        <ErrorBanner message={banner} />
+        {job.offers.length ? (
+          <View className="gap-3">
+            {job.offers.map((offer) => (
+              <OfferCard
+                key={offer.id}
+                offer={offer}
+                canAccept={active}
+                busy={busy}
+                onAccept={(closeOthers) => act((token) => acceptOffer(token, job.id, offer.id, closeOthers), 'accept_offer')}
+              />
+            ))}
+          </View>
+        ) : (
+          <Text className="text-right font-tajawal text-[14px] leading-[22px] text-ob-muted">
+            {active ? 'لم تصلك عروض بعد. سيظهر هنا كل عرض يرسله حرفي في بلديتك.' : 'لا توجد عروض على هذا الطلب.'}
+          </Text>
+        )}
+
+        {active ? (
+          <View className="mt-8 gap-2">
+            {confirmCancel ? (
+              <>
+                <Text className="text-right font-tajawal-medium text-[13.5px] text-ob-muted">
+                  {pending ? `سيتم رفض ${pending} عروض بانتظار ردك. هل تريد إلغاء الطلب؟` : 'هل تريد إلغاء الطلب؟'}
+                </Text>
+                <Button label="نعم، ألغِ الطلب" tone="danger" disabled={busy} onPress={() => act((token) => cancelJob(token, job.id), 'cancel_job')} />
+                <Pressable onPress={() => setConfirmCancel(false)} disabled={busy} accessibilityRole="button" className="self-center py-1">
+                  <Text className="font-tajawal-bold text-[13.5px] text-ob-muted">رجوع</Text>
+                </Pressable>
+              </>
+            ) : (
+              <Button label="إلغاء الطلب" tone="danger" disabled={busy} onPress={() => setConfirmCancel(true)} />
+            )}
+          </View>
+        ) : null}
+      </ScrollView>
+    </ClientScreen>
+  );
+}
