@@ -10,6 +10,7 @@ import {
   jobPhotos,
   jobs,
   offers,
+  reviews,
   type JobStatus,
   type JobUrgency,
   type OfferStatus,
@@ -28,7 +29,16 @@ export async function requireCraftsman(user: User): Promise<string> {
   return profile.id;
 }
 
-export type MyOffer = { priceDzd: number; message: string; status: OfferStatus };
+export type MyOffer = {
+  id: string;
+  priceDzd: number;
+  message: string;
+  status: OfferStatus;
+  /** Phase 8: who marked the work done first, when it was confirmed, and the client's rating. */
+  doneRequestedBy: "client" | "craftsman" | null;
+  completedAt: string | null;
+  reviewRating: number | null;
+};
 
 /** A request as a craftsman sees it. */
 export type CraftsmanJob = {
@@ -86,6 +96,9 @@ function baseQuery(profileId: string) {
       offerPrice: offers.priceDzd,
       offerMessage: offers.message,
       offerStatus: offers.status,
+      offerDoneBy: offers.doneRequestedBy,
+      offerCompletedAt: offers.completedAt,
+      reviewRating: sql<number | null>`(select ${reviews.rating} from ${reviews} where ${reviews.offerId} = ${offers.id})`,
     })
     .from(jobs)
     .innerJoin(crafts, eq(crafts.slug, jobs.craftSlug))
@@ -107,7 +120,15 @@ function toJob(r: Row): CraftsmanJob {
     createdAt: r.createdAt.toISOString(),
     myOffer:
       r.offerId && r.offerStatus && r.offerPrice !== null && r.offerMessage !== null
-        ? { priceDzd: r.offerPrice, message: r.offerMessage, status: r.offerStatus }
+        ? {
+            id: r.offerId,
+            priceDzd: r.offerPrice,
+            message: r.offerMessage,
+            status: r.offerStatus,
+            doneRequestedBy: r.offerDoneBy,
+            completedAt: r.offerCompletedAt?.toISOString() ?? null,
+            reviewRating: r.reviewRating === null ? null : Number(r.reviewRating),
+          }
         : null,
   };
 }

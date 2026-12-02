@@ -3,7 +3,16 @@ import type { JobStatus, JobUrgency } from '@/lib/jobs';
 
 /** Mirrors apps/api/src/lib/jobs/craftsman-queries.ts (Phase 6). */
 export type OfferStatus = 'pending' | 'accepted' | 'withdrawn' | 'declined';
-export type MyOffer = { priceDzd: number; message: string; status: OfferStatus };
+export type MyOffer = {
+  id: string;
+  priceDzd: number;
+  message: string;
+  status: OfferStatus;
+  /** Phase 8: who marked the work done first, when it was confirmed, and the client's rating. */
+  doneRequestedBy: 'client' | 'craftsman' | null;
+  completedAt: string | null;
+  reviewRating: number | null;
+};
 
 export type CraftsmanJob = {
   id: string;
@@ -54,6 +63,13 @@ export async function sendOffer(token: string | null, id: string, input: { price
       method: 'PUT',
       body: input,
     })
+  ).job;
+}
+
+/** The craftsman marks the accepted work done, or confirms the client's "done". */
+export async function markDoneAsCraftsman(token: string | null, offerId: string) {
+  return (
+    await apiRequest<{ job: CraftsmanJobDetail }>(`/api/offers/${encodeURIComponent(offerId)}/done`, { token, method: 'POST' })
   ).job;
 }
 

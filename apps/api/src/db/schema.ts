@@ -129,6 +129,9 @@ export const craftsmanProfiles = pgTable(
       .references(() => communes.slug),
     /** "Available now" switch. Independent of the weekly working hours. */
     availableNow: boolean("available_now").notNull().default(false),
+    /** Review totals (Phase 8), kept in step with `reviews` so the average is cheap to show. */
+    ratingSum: integer("rating_sum").notNull().default(0),
+    ratingCount: integer("rating_count").notNull().default(0),
     bio: text("bio"),
     /** Profile photo on ImageKit: both set or both null. Local device URIs are never stored. */
     photoFileId: text("photo_file_id"),
@@ -327,6 +330,10 @@ export const offers = pgTable(
     message: text("message").notNull(),
     status: text("status", { enum: OFFER_STATUSES }).notNull().default("pending"),
     acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    /** Phase 8: one side marks the accepted work done, the other confirms. */
+    doneRequestedBy: text("done_requested_by", { enum: ["client", "craftsman"] }),
+    doneRequestedAt: timestamp("done_requested_at", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -339,6 +346,9 @@ export const offers = pgTable(
     check("offers_price_range", sql`${t.priceDzd} between 1 and 10000000`),
     check("offers_message_length", sql`char_length(${t.message}) between 1 and 500`),
     check("offers_accepted_at", sql`(${t.status} = 'accepted') = (${t.acceptedAt} is not null)`),
+    check("offers_done_requested_by", sql`${t.doneRequestedBy} is null or ${t.doneRequestedBy} in ('client', 'craftsman')`),
+    check("offers_done_pair", sql`(${t.doneRequestedBy} is null) = (${t.doneRequestedAt} is null)`),
+    check("offers_completed_accepted", sql`${t.completedAt} is null or (${t.status} = 'accepted' and ${t.doneRequestedBy} is not null)`),
     index("offers_craftsman_idx").on(t.craftsmanProfileId, t.createdAt),
   ],
 );
@@ -407,6 +417,35 @@ export const messages = pgTable(
 
 export type Conversation = typeof conversations.$inferSelect;
 export type Message = typeof messages.$inferSelect;
+
+// ---------- Phase 8: reviews ----------
+
+/** The client's review of a completed offer: one per offer, 1–5 stars and optional text. */
+export const reviews = pgTable(
+  "reviews",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    offerId: uuid("offer_id")
+      .notNull()
+      .unique()
+      .references(() => offers.id, { onDelete: "cascade" }),
+    craftsmanProfileId: uuid("craftsman_profile_id")
+      .notNull()
+      .references(() => craftsmanProfiles.id, { onDelete: "cascade" }),
+    /** Null once the client's account is deleted: the review stays, anonymised. */
+    clientUserId: uuid("client_user_id").references(() => users.id, { onDelete: "set null" }),
+    rating: smallint("rating").notNull(),
+    comment: text("comment"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("reviews_rating_range", sql`${t.rating} between 1 and 5`),
+    check("reviews_comment_length", sql`${t.comment} is null or char_length(${t.comment}) between 1 and 1000`),
+    index("reviews_craftsman_idx").on(t.craftsmanProfileId, t.createdAt),
+  ],
+);
+
+export type Review = typeof reviews.$inferSelect;
 
 export type Job = typeof jobs.$inferSelect;
 export type Offer = typeof offers.$inferSelect;

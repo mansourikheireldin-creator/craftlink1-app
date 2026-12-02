@@ -10,6 +10,7 @@ import { Avatar } from '@/components/directory/avatar';
 import { useOnboarding } from '@/components/onboarding/onboarding-provider';
 import { CLIENT_MAX_WIDTH } from '@/components/directory/client-screen';
 import { AvailableBadge, experienceLabel } from '@/components/directory/craftsman-card';
+import { RatingBadge, Stars } from '@/components/directory/stars';
 import { EmptyState, LOAD_ERROR, LoadingRow } from '@/components/directory/ui';
 import { craftIcon } from '@/components/onboarding/craftsman-controls';
 import { Icon } from '@/components/onboarding/icon';
@@ -157,6 +158,7 @@ export default function CraftsmanProfileScreen() {
                   <Icon ios="rosette" material="workspace_premium" size={16} color={colors.ob.muted} />
                   <Text className="font-tajawal-medium text-[14px] text-ob-muted">{QUALIFICATION[c.qualification]}</Text>
                 </View>
+                <RatingBadge rating={c.rating} />
               </View>
             </View>
 
@@ -219,6 +221,27 @@ export default function CraftsmanProfileScreen() {
                 </View>
               </Section>
             ) : null}
+
+            <Section title={c.rating.count ? `التقييمات (${c.rating.count})` : 'التقييمات'}>
+              {c.reviews.length ? (
+                <View className="gap-3">
+                  {c.reviews.map((r) => (
+                    <View key={r.createdAt} className="gap-1 rounded-[14px] border bg-ob-card px-4 py-3" style={{ borderColor: colors.ob.border }}>
+                      <View className="flex-row-reverse items-center justify-between">
+                        <Text className="font-tajawal-bold text-[14px] text-ob-text">{r.reviewerFirstName ?? 'عميل'}</Text>
+                        <Stars value={r.rating} size={14} />
+                      </View>
+                      {r.comment ? <Text className="text-right font-tajawal text-[14px] leading-[22px] text-ob-text">{r.comment}</Text> : null}
+                      <Text className="text-right font-tajawal text-[12px] text-ob-muted">
+                        {new Date(r.createdAt).toLocaleDateString('ar-DZ', { day: 'numeric', month: 'long', year: 'numeric' })}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <Text className="text-right font-tajawal text-[14px] text-ob-muted">لا توجد تقييمات بعد.</Text>
+              )}
+            </Section>
           </View>
         </ScrollView>
 

@@ -9,6 +9,8 @@ import {
   craftsmanServiceCommunes,
   craftsmanWorkingHours,
   crafts,
+  clientProfiles,
+  reviews,
 } from "@/db/schema";
 import { likePattern, type DirectoryFilters } from "./filters";
 
@@ -34,7 +36,14 @@ export type CraftsmanCard = {
   /** The typed craft name when the primary craft is "other". */
   otherCraftName: string | null;
   mainCommune: CommuneName;
+  /** Phase 8: average of the client reviews (one decimal), null when there are none. */
+  rating: { average: number | null; count: number };
 };
+
+const ratingOf = (sum: number, count: number) => ({
+  average: count ? Math.round((sum / count) * 10) / 10 : null,
+  count,
+});
 
 function matchesFilters(f: DirectoryFilters) {
   const pattern = f.q ? likePattern(f.q) : null;
@@ -94,6 +103,8 @@ export async function listCraftsmen(f: DirectoryFilters): Promise<{ items: Craft
       photoPath: cp.photoPath,
       availableNow: cp.availableNow,
       experienceYears: cp.experienceYears,
+      ratingSum: cp.ratingSum,
+      ratingCount: cp.ratingCount,
       craftSlug: crafts.slug,
       craftNameAr: crafts.nameAr,
       craftNameFr: crafts.nameFr,
@@ -124,6 +135,7 @@ export async function listCraftsmen(f: DirectoryFilters): Promise<{ items: Craft
       primaryCraft: { slug: r.craftSlug, nameAr: r.craftNameAr, nameFr: r.craftNameFr, nameEn: r.craftNameEn },
       otherCraftName: r.otherCraftName,
       mainCommune: { slug: r.communeSlug, nameAr: r.communeNameAr, nameFr: r.communeNameFr },
+      rating: ratingOf(r.ratingSum, r.ratingCount),
     })),
   };
 }
@@ -137,11 +149,13 @@ export type CraftsmanDetails = Omit<CraftsmanCard, "primaryCraft" | "otherCraftN
   /** weekday as Date#getDay (0 = Sunday); times HH:MM. */
   workingHours: { weekday: number; start: string; end: string }[];
   portfolio: { fileId: string; filePath: string }[];
+  /** The latest reviews, newest first; the reviewer is shown by first name only. */
+  reviews: { rating: number; comment: string | null; reviewerFirstName: string | null; createdAt: string }[];
 };
 
 /** A public craftsman profile, or null when there is none with that id. */
 export async function getCraftsman(id: string): Promise<CraftsmanDetails | null> {
-  const [profileRows, craftRows, communeRows, hourRows, photoRows] = await db.batch([
+  const [profileRows, craftRows, communeRows, hourRows, photoRows, reviewRows] = await db.batch([
     db
       .select({
         id: cp.id,
@@ -152,6 +166,8 @@ export async function getCraftsman(id: string): Promise<CraftsmanDetails | null>
         experienceYears: cp.experienceYears,
         qualification: cp.qualification,
         bio: cp.bio,
+        ratingSum: cp.ratingSum,
+        ratingCount: cp.ratingCount,
         communeSlug: communes.slug,
         communeNameAr: communes.nameAr,
         communeNameFr: communes.nameFr,
@@ -193,6 +209,18 @@ export async function getCraftsman(id: string): Promise<CraftsmanDetails | null>
       .from(craftsmanPortfolioPhotos)
       .where(eq(craftsmanPortfolioPhotos.profileId, id))
       .orderBy(asc(craftsmanPortfolioPhotos.position)),
+    db
+      .select({
+        rating: reviews.rating,
+        comment: reviews.comment,
+        reviewerFirstName: clientProfiles.firstName,
+        createdAt: reviews.createdAt,
+      })
+      .from(reviews)
+      .leftJoin(clientProfiles, eq(clientProfiles.userId, reviews.clientUserId))
+      .where(eq(reviews.craftsmanProfileId, id))
+      .orderBy(desc(reviews.createdAt))
+      .limit(10),
   ]);
 
   const p = profileRows[0];
@@ -212,5 +240,7 @@ export async function getCraftsman(id: string): Promise<CraftsmanDetails | null>
     // Postgres returns HH:MM:SS; the app works in HH:MM.
     workingHours: hourRows.map((h) => ({ weekday: h.weekday, start: h.start.slice(0, 5), end: h.end.slice(0, 5) })),
     portfolio: photoRows,
+    rating: ratingOf(p.ratingSum, p.ratingCount),
+    reviews: reviewRows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
   };
 }

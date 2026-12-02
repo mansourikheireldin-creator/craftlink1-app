@@ -114,9 +114,9 @@ Legend: `- [ ]` to do · `- [x]` done
 - [ ] Blocked users cannot message each other
 
 ## Phase 8: Job completion and reviews
-- [ ] Either side marks an accepted job as done, and the other confirms (per accepted offer)
-- [ ] Client reviews after confirmation: 1–5 stars and text, one per accepted offer
-- [ ] Update the craftsman's rating average and count
+- [x] Either side marks an accepted job as done, and the other confirms (per accepted offer); the job completes when all accepted offers are done
+- [x] Client reviews after confirmation: 1–5 stars and text, one per accepted offer
+- [x] Update the craftsman's rating average and count (shown on cards and the profile, with the latest reviews)
 - [ ] Inngest: send a review reminder after the job is done
 
 ## Phase 9: Craftsman verification

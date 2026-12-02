@@ -6,6 +6,7 @@ import { Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ClientScreen } from '@/components/directory/client-screen';
+import { Stars } from '@/components/directory/stars';
 import { EmptyState, LOAD_ERROR, LoadingRow } from '@/components/directory/ui';
 import { SectionLabel } from '@/components/onboarding/craftsman-controls';
 import { OnboardingButton } from '@/components/onboarding/onboarding-button';
@@ -15,6 +16,7 @@ import { ApiRequestError } from '@/lib/api';
 import {
   fetchCraftsmanJob,
   formatDzd,
+  markDoneAsCraftsman,
   OFFER_MESSAGE_MAX,
   OFFER_STATUS_LABELS,
   PRICE_MAX,
@@ -120,6 +122,58 @@ function OfferForm({ job, onSaved }: { job: CraftsmanJobDetail; onSaved: (job: C
   );
 }
 
+/** Phase 8 on the craftsman's accepted offer: mark done / confirm, then the client's rating. */
+function CraftsmanCompletion({ job, onSaved }: { job: CraftsmanJobDetail; onSaved: (job: CraftsmanJobDetail) => void }) {
+  const { getToken } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [banner, setBanner] = useState<string | null>(null);
+  const offer = job.myOffer!;
+
+  const done = async () => {
+    if (busy) return;
+    setBusy(true);
+    setBanner(null);
+    try {
+      onSaved(await markDoneAsCraftsman(await getToken(), offer.id));
+    } catch (err) {
+      setBanner(describeSaveError(err, 'mark_done'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  let body;
+  if (offer.completedAt) {
+    body = offer.reviewRating ? (
+      <View className="flex-row-reverse items-center gap-2">
+        <Text className="font-tajawal-bold text-[14px] text-ob-text">تقييم العميل:</Text>
+        <Stars value={offer.reviewRating} />
+      </View>
+    ) : (
+      <Text className="text-right font-tajawal-medium text-[13.5px] text-ob-muted">اكتمل العمل. بانتظار تقييم العميل.</Text>
+    );
+  } else if (offer.doneRequestedBy === 'craftsman') {
+    body = <Text className="text-right font-tajawal-medium text-[13.5px] text-ob-muted">بانتظار تأكيد العميل لإنهاء العمل.</Text>;
+  } else {
+    const confirm = offer.doneRequestedBy === 'client';
+    body = (
+      <View className="gap-2">
+        {confirm ? (
+          <Text className="text-right font-tajawal-medium text-[13.5px] text-ob-text">أعلن العميل أن العمل انتهى. هل تؤكد ذلك؟</Text>
+        ) : null}
+        <OnboardingButton label={confirm ? 'تأكيد إنهاء العمل' : 'تم إنجاز العمل'} onPress={done} loading={busy} />
+      </View>
+    );
+  }
+
+  return (
+    <View className="mt-4 gap-2">
+      <ErrorBanner message={banner} />
+      {body}
+    </View>
+  );
+}
+
 /** Phase 6: one client request, as a craftsman sees it, with the offer form. */
 export default function CraftsmanJobScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -186,6 +240,8 @@ export default function CraftsmanJobScreen() {
             </Text>
           </View>
         ) : null}
+
+        {offer?.status === 'accepted' ? <CraftsmanCompletion job={job} onSaved={setUpdated} /> : null}
 
         {final ? null : job.acceptingOffers ? (
           <OfferForm key={offer?.status ?? 'new'} job={job} onSaved={setUpdated} />

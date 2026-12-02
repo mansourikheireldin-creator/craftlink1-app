@@ -9,6 +9,7 @@ import {
   jobPhotos,
   jobs,
   offers,
+  reviews,
   type User,
 } from "@/db/schema";
 import { ApiError } from "@/lib/http";
@@ -45,6 +46,10 @@ export type JobOffer = {
   message: string;
   status: (typeof offers.$inferSelect)["status"];
   createdAt: string;
+  /** Phase 8: who marked the work done first, and when the other side confirmed. */
+  doneRequestedBy: "client" | "craftsman" | null;
+  completedAt: string | null;
+  review: { rating: number; comment: string | null } | null;
   craftsman: {
     id: string;
     firstName: string;
@@ -72,6 +77,10 @@ export async function getMyJob(jobId: string, userId: string): Promise<MyJobDeta
         message: offers.message,
         status: offers.status,
         createdAt: offers.createdAt,
+        doneRequestedBy: offers.doneRequestedBy,
+        completedAt: offers.completedAt,
+        reviewRating: reviews.rating,
+        reviewComment: reviews.comment,
         craftsmanId: craftsmanProfiles.id,
         firstName: craftsmanProfiles.firstName,
         lastName: craftsmanProfiles.lastName,
@@ -81,6 +90,7 @@ export async function getMyJob(jobId: string, userId: string): Promise<MyJobDeta
       })
       .from(offers)
       .innerJoin(craftsmanProfiles, eq(craftsmanProfiles.id, offers.craftsmanProfileId))
+      .leftJoin(reviews, eq(reviews.offerId, offers.id))
       .where(and(eq(offers.jobId, jobId), inArray(offers.status, ["pending", "accepted"])))
       .orderBy(sql`${offers.status} = 'accepted' desc`, asc(offers.createdAt)),
   ]);
@@ -95,6 +105,9 @@ export async function getMyJob(jobId: string, userId: string): Promise<MyJobDeta
       message: o.message,
       status: o.status,
       createdAt: o.createdAt.toISOString(),
+      doneRequestedBy: o.doneRequestedBy,
+      completedAt: o.completedAt?.toISOString() ?? null,
+      review: o.reviewRating !== null ? { rating: o.reviewRating, comment: o.reviewComment } : null,
       craftsman: {
         id: o.craftsmanId,
         firstName: o.firstName,

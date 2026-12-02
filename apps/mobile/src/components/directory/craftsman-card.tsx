@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/directory/avatar';
+import { RatingBadge } from '@/components/directory/stars';
 import { Icon } from '@/components/onboarding/icon';
 import { colors } from '@/constants/colors';
 import { craftLabel, type CraftsmanCard as Card } from '@/lib/directory';
@@ -52,6 +53,7 @@ export function CraftsmanCard({ craftsman: c }: { craftsman: Card }) {
             <Text className="font-tajawal text-[12.5px] text-ob-muted">{c.mainCommune.nameAr}</Text>
           </View>
           <Text className="font-tajawal text-[12.5px] text-ob-muted">{experienceLabel(c.experienceYears)}</Text>
+          <RatingBadge rating={c.rating} />
         </View>
       </View>
       {/* In RTL, "open" points left. */}

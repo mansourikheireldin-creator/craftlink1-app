@@ -18,6 +18,8 @@ export type CraftsmanCard = {
   primaryCraft: CraftName;
   otherCraftName: string | null;
   mainCommune: CommuneName;
+  /** Average of the client reviews (one decimal), null when there are none (Phase 8). */
+  rating: { average: number | null; count: number };
 };
 
 export type CraftsmanDetails = Omit<CraftsmanCard, 'primaryCraft' | 'otherCraftName'> & {
@@ -27,6 +29,8 @@ export type CraftsmanDetails = Omit<CraftsmanCard, 'primaryCraft' | 'otherCraftN
   servedCommunes: CommuneName[];
   workingHours: { weekday: number; start: string; end: string }[];
   portfolio: { fileId: string; filePath: string }[];
+  /** The latest reviews, newest first; the reviewer by first name only. */
+  reviews: { rating: number; comment: string | null; reviewerFirstName: string | null; createdAt: string }[];
 };
 
 export type DirectoryFilters = {

@@ -2,11 +2,12 @@ import { useAuth } from '@clerk/expo';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { useStartChat } from '@/components/chat/use-start-chat';
 import { Avatar } from '@/components/directory/avatar';
 import { ClientScreen } from '@/components/directory/client-screen';
+import { StarPicker, Stars } from '@/components/directory/stars';
 import { EmptyState, LOAD_ERROR, LoadingRow } from '@/components/directory/ui';
 import { SectionLabel } from '@/components/onboarding/craftsman-controls';
 import { ErrorBanner } from '@/components/onboarding/onboarding-screen';
@@ -15,10 +16,21 @@ import { ApiRequestError } from '@/lib/api';
 import { formatDzd } from '@/lib/craftsman-jobs';
 import { useLoad } from '@/lib/directory';
 import { imageUrl } from '@/lib/image-url';
-import { acceptOffer, cancelJob, fetchMyJob, JOB_STATUS_LABELS, type JobOffer, type MyJobDetail } from '@/lib/jobs';
+import {
+  acceptOffer,
+  cancelJob,
+  fetchMyJob,
+  JOB_STATUS_LABELS,
+  markDoneAsClient,
+  REVIEW_COMMENT_MAX,
+  sendReview,
+  type JobOffer,
+  type MyJobDetail,
+} from '@/lib/jobs';
 import { describeSaveError } from '@/lib/onboarding/errors';
 
 const PHOTO = 200;
+const inputReset = Platform.select<object>({ web: { outlineStyle: 'none' }, default: {} });
 const back = () => (router.canGoBack() ? router.back() : router.replace('/requests'));
 
 function Button({
@@ -49,18 +61,87 @@ function Button({
   );
 }
 
+/** Phase 8 on an accepted offer: mark done / confirm, then the client's review. */
+function Completion({
+  offer,
+  busy,
+  onDone,
+  onReview,
+}: {
+  offer: JobOffer;
+  busy: boolean;
+  onDone: () => void;
+  onReview: (rating: number, comment: string | null) => void;
+}) {
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState('');
+
+  if (offer.review) {
+    return (
+      <View className="gap-1 rounded-[12px] bg-ob-sand px-3 py-2.5">
+        <Stars value={offer.review.rating} />
+        {offer.review.comment ? (
+          <Text className="text-right font-tajawal text-[14px] leading-[22px] text-ob-text">{offer.review.comment}</Text>
+        ) : null}
+      </View>
+    );
+  }
+  if (offer.completedAt) {
+    const length = [...comment.trim()].length;
+    return (
+      <View className="gap-2 rounded-[12px] bg-ob-sand px-3 py-3">
+        <Text className="text-center font-tajawal-bold text-[14.5px] text-ob-text">كيف كان العمل؟</Text>
+        <StarPicker value={rating} onChange={setRating} />
+        <TextInput
+          value={comment}
+          onChangeText={setComment}
+          multiline
+          placeholder="اكتب رأيك (اختياري)"
+          placeholderTextColor={colors.ob.muted}
+          accessibilityLabel="رأيك في العمل"
+          maxLength={REVIEW_COMMENT_MAX}
+          className="min-h-[70px] rounded-[10px] bg-ob-card px-3 py-2 text-right font-tajawal text-[14.5px] text-ob-text"
+          style={[inputReset, { textAlignVertical: 'top' }]}
+        />
+        <Button
+          label="إرسال التقييم"
+          tone="primary"
+          disabled={busy || rating === 0 || length > REVIEW_COMMENT_MAX}
+          onPress={() => onReview(rating, comment.trim() || null)}
+        />
+      </View>
+    );
+  }
+  if (offer.doneRequestedBy === 'client') {
+    return <Text className="text-right font-tajawal-medium text-[13.5px] text-ob-muted">بانتظار تأكيد الحرفي لإنهاء العمل.</Text>;
+  }
+  if (offer.doneRequestedBy === 'craftsman') {
+    return (
+      <View className="gap-2">
+        <Text className="text-right font-tajawal-medium text-[13.5px] text-ob-text">أعلن الحرفي أنه أنهى العمل. هل تؤكد ذلك؟</Text>
+        <Button label="تأكيد إنهاء العمل" tone="primary" disabled={busy} onPress={onDone} />
+      </View>
+    );
+  }
+  return <Button label="تم إنجاز العمل" tone="primary" disabled={busy} onPress={onDone} />;
+}
+
 function OfferCard({
   offer,
   jobId,
   canAccept,
   busy,
   onAccept,
+  onDone,
+  onReview,
 }: {
   offer: JobOffer;
   jobId: string;
   canAccept: boolean;
   busy: boolean;
   onAccept: (closeOthers: boolean) => void;
+  onDone: () => void;
+  onReview: (rating: number, comment: string | null) => void;
 }) {
   const [choosing, setChoosing] = useState(false);
   const chat = useStartChat();
@@ -88,7 +169,10 @@ function OfferCard({
 
       {accepted ? (
         <View className="gap-2">
-          <Text className="text-right font-tajawal-bold text-[14px] text-ob-teal">✓ قبلت هذا العرض</Text>
+          <Text className="text-right font-tajawal-bold text-[14px] text-ob-teal">
+            {offer.completedAt ? '✓ اكتمل العمل' : '✓ قبلت هذا العرض'}
+          </Text>
+          <Completion offer={offer} busy={busy} onDone={onDone} onReview={onReview} />
           <Button
             label={chat.busy ? 'جارٍ الفتح…' : 'مراسلة الحرفي'}
             tone="secondary"
@@ -199,6 +283,8 @@ export default function MyJobScreen() {
                 canAccept={active}
                 busy={busy}
                 onAccept={(closeOthers) => act((token) => acceptOffer(token, job.id, offer.id, closeOthers), 'accept_offer')}
+                onDone={() => act((token) => markDoneAsClient(token, offer.id), 'mark_done')}
+                onReview={(rating, comment) => act((token) => sendReview(token, offer.id, rating, comment), 'review')}
               />
             ))}
           </View>

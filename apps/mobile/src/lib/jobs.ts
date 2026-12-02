@@ -45,6 +45,10 @@ export type JobOffer = {
   message: string;
   status: 'pending' | 'accepted' | 'withdrawn' | 'declined';
   createdAt: string;
+  /** Phase 8: who marked the work done first, when the other side confirmed, and the review. */
+  doneRequestedBy: 'client' | 'craftsman' | null;
+  completedAt: string | null;
+  review: { rating: number; comment: string | null } | null;
   craftsman: {
     id: string;
     firstName: string;
@@ -68,6 +72,23 @@ export async function acceptOffer(token: string | null, jobId: string, offerId: 
       `/api/jobs/${encodeURIComponent(jobId)}/offers/${encodeURIComponent(offerId)}/accept`,
       { token, method: 'POST', body: { closeOthers } },
     )
+  ).job;
+}
+
+/** The client marks the accepted work done, or confirms the craftsman's "done". */
+export async function markDoneAsClient(token: string | null, offerId: string) {
+  return (await apiRequest<{ job: MyJobDetail }>(`/api/offers/${encodeURIComponent(offerId)}/done`, { token, method: 'POST' })).job;
+}
+
+export const REVIEW_COMMENT_MAX = 1000;
+
+export async function sendReview(token: string | null, offerId: string, rating: number, comment: string | null) {
+  return (
+    await apiRequest<{ job: MyJobDetail }>(`/api/offers/${encodeURIComponent(offerId)}/review`, {
+      token,
+      method: 'POST',
+      body: { rating, comment },
+    })
   ).job;
 }
 
