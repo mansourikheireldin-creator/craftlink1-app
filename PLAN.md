@@ -93,7 +93,9 @@ Legend: `- [ ]` to do · `- [x]` done
 - [ ] Check the Phase 5 screens on a real phone
 
 ## Phase 6: Job posts and offers
-- [ ] Client creates a job: craft, description, photos, commune, optional GPS location, urgency
+- [x] Drizzle schema: `jobs` (with `offers_closed`), `job_photos`, `offers` (migration 0004, applied to `dev`)
+- [x] Client creates a job: craft, description, photos, commune, urgency; "طلباتي" lists the client's jobs
+- [ ] Optional GPS location on a job (needs `expo-location` and a permission prompt)
 - [ ] Inngest: notify matching craftsmen (same craft and served commune) with a push notification
 - [ ] Craftsman: list of open jobs that match them, and job details
 - [ ] Craftsman sends an offer (estimate in DZD and a message); can withdraw it

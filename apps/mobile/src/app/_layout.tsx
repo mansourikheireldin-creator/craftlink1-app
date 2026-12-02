@@ -91,6 +91,7 @@ function RootNavigator() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="search" />
           <Stack.Screen name="edit-profile" />
+          <Stack.Screen name="jobs/new" />
         </Stack.Protected>
         <Stack.Protected guard={inCraftsmanApp} redirectTo={home}>
           <Stack.Screen name="craftsman" />

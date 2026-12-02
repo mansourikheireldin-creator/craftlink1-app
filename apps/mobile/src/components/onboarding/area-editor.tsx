@@ -1,45 +1,13 @@
 import { useState } from 'react';
-import { Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
-import { BirthDateSheet } from '@/components/onboarding/birth-date-sheet';
+import { CommuneField, communeMatches, SearchField } from '@/components/onboarding/commune-field';
 import { CheckListRow, SectionLabel } from '@/components/onboarding/craftsman-controls';
-import { FieldCard } from '@/components/onboarding/form-field';
-import { Icon } from '@/components/onboarding/icon';
 import { colors } from '@/constants/colors';
 import { normalizeSearch, type CraftsmanDraft } from '@/lib/onboarding/craftsman-form';
 import type { CatalogCommune } from '@/lib/onboarding/onboarding-api';
 
 type Area = CraftsmanDraft['area'];
-
-const inputReset = Platform.select<object>({ web: { outlineStyle: 'none' }, default: {} });
-
-function SearchField({ value, onChangeText }: { value: string; onChangeText: (v: string) => void }) {
-  return (
-    <View
-      className="min-h-[48px] flex-row-reverse items-center gap-2 rounded-[14px] border px-3"
-      style={{ borderColor: colors.ob.border, backgroundColor: colors.ob.card }}>
-      <Icon ios="magnifyingglass" material="search" size={20} color={colors.ob.muted} />
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        placeholder="ابحث عن بلدية… (عربي أو Français)"
-        placeholderTextColor={colors.ob.muted}
-        accessibilityLabel="ابحث عن بلدية"
-        autoCorrect={false}
-        className="h-[44px] flex-1 p-0 font-tajawal-medium text-[15px] text-ob-text"
-        style={[{ textAlign: 'right', writingDirection: 'rtl' }, inputReset]}
-      />
-      {value ? (
-        <Pressable onPress={() => onChangeText('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="مسح البحث">
-          <Icon ios="xmark.circle.fill" material="cancel" size={18} color={colors.ob.muted} />
-        </Pressable>
-      ) : null}
-    </View>
-  );
-}
-
-const matches = (c: CatalogCommune, q: string) =>
-  !q || normalizeSearch(c.nameAr).includes(q) || normalizeSearch(c.nameFr).includes(q);
 
 /**
  * Main commune (picked from a sheet) and the communes served. The main commune always counts as
@@ -57,8 +25,6 @@ export function AreaEditor({
   /** Shown under the main commune field. */
   mainError?: string;
 }) {
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [sheetQuery, setSheetQuery] = useState('');
   const [query, setQuery] = useState('');
   const [mainAdded, setMainAdded] = useState(false);
 
@@ -66,10 +32,7 @@ export function AreaEditor({
   const served = new Set(a.served);
   if (a.mainCommune) served.add(a.mainCommune);
 
-  const q = normalizeSearch(query);
-  const visible = communes.filter((c) => matches(c, q));
-  const sheetQ = normalizeSearch(sheetQuery);
-  const sheetList = communes.filter((c) => matches(c, sheetQ));
+  const visible = communes.filter((c) => communeMatches(c, normalizeSearch(query)));
   const visibleSelectable = visible.filter((c) => c.slug !== a.mainCommune);
   const allVisibleSelected = visibleSelectable.length > 0 && visibleSelectable.every((c) => served.has(c.slug));
   const anyRemovable = [...served].some((s) => s !== a.mainCommune);
@@ -78,8 +41,6 @@ export function AreaEditor({
     const added = !a.served.includes(slug);
     onChange({ mainCommune: slug, served: added ? [slug, ...a.served] : a.served });
     setMainAdded(added);
-    setSheetOpen(false);
-    setSheetQuery('');
   };
   const toggle = (slug: string) =>
     onChange({ served: served.has(slug) ? a.served.filter((s) => s !== slug) : [...a.served, slug] });
@@ -96,23 +57,7 @@ export function AreaEditor({
 
   return (
     <>
-      <FieldCard
-        label="البلدية الرئيسية"
-        icon={{ ios: 'mappin.and.ellipse', material: 'location_on' }}
-        error={mainError}
-        focused={sheetOpen}
-        onPress={() => setSheetOpen(true)}
-        accessibilityLabel={`البلدية الرئيسية، ${main ? main.nameAr : 'غير محددة'}`}
-        accessibilityHint="يفتح قائمة البلديات">
-        <View className="flex-row-reverse items-center justify-between">
-          <Text
-            className="text-right font-tajawal-bold text-[16px]"
-            style={{ color: main ? colors.ob.text : colors.ob.muted }}>
-            {main ? `${main.nameAr} · ${main.nameFr}` : 'اختر بلديتك'}
-          </Text>
-          <Icon ios="chevron.down" material="expand_more" size={18} color={colors.ob.muted} />
-        </View>
-      </FieldCard>
+      <CommuneField label="البلدية الرئيسية" value={a.mainCommune} onChange={chooseMain} communes={communes} error={mainError} />
       {mainAdded && main ? (
         <Text
           accessibilityLiveRegion="polite"
@@ -174,37 +119,6 @@ export function AreaEditor({
           })
         )}
       </View>
-
-      <BirthDateSheet
-        visible={sheetOpen}
-        title="البلدية الرئيسية"
-        onConfirm={() => setSheetOpen(false)}
-        onCancel={() => setSheetOpen(false)}>
-        <View className="pb-2">
-          <SearchField value={sheetQuery} onChangeText={setSheetQuery} />
-          <ScrollView style={{ maxHeight: 360 }} className="mt-2" keyboardShouldPersistTaps="handled">
-            <View accessibilityRole="radiogroup">
-              {sheetList.map((c) => {
-                const selected = c.slug === a.mainCommune;
-                return (
-                  <Pressable
-                    key={c.slug}
-                    onPress={() => chooseMain(c.slug)}
-                    accessibilityRole="radio"
-                    accessibilityLabel={`${c.nameAr}، ${c.nameFr}`}
-                    accessibilityState={{ checked: selected }}
-                    className="min-h-[48px] flex-row-reverse items-center gap-3 rounded-[12px] px-3 active:bg-ob-tealSoft"
-                    style={selected ? { backgroundColor: colors.ob.tealSoft } : undefined}>
-                    <Text className="flex-1 text-right font-tajawal-bold text-[15px] text-ob-text">{c.nameAr}</Text>
-                    <Text className="font-tajawal text-[13px] text-ob-muted">{c.nameFr}</Text>
-                    {selected ? <Icon ios="checkmark" material="check" size={18} /> : null}
-                  </Pressable>
-                );
-              })}
-            </View>
-          </ScrollView>
-        </View>
-      </BirthDateSheet>
     </>
   );
 }

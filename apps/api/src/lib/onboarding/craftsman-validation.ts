@@ -49,7 +49,7 @@ const FILE_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 const FILE_PATH_MAX = 512;
 
 /** An ImageKit reference ({ fileId, filePath }), or null when the shape is wrong. */
-function imageRef(value: unknown): ImageRef | null {
+export function imageRef(value: unknown): ImageRef | null {
   if (typeof value !== "object" || value === null) return null;
   const { fileId, filePath } = value as Record<string, unknown>;
   if (typeof fileId !== "string" || !FILE_ID_PATTERN.test(fileId)) return null;
