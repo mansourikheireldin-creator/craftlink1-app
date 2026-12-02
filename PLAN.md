@@ -131,9 +131,9 @@ Legend: `- [ ]` to do · `- [x]` done
 - [ ] Safety notice for clients aged 15–17 and when inviting a craftsman home
 
 ## Phase 11: Admin panel (Next.js)
-- [ ] Admin-only access (Clerk role)
-- [ ] Verification queue: view certificates, approve or reject
-- [ ] Reports queue: hide content, ban or unban users
+- [x] Admin-only access (Clerk `publicMetadata.role = "admin"`, checked on every page and action) at `/admin`, Arabic RTL
+- [x] Verification queue: view certificates (10-minute signed private links), approve or reject with a reason
+- [x] Reports queue: mark handled or dismiss (hiding content and banning users: later)
 - [ ] Banners: upload, link, language, start and end dates, order
 - [ ] Manage crafts (AR/FR/EN names, icons, order, active), and review "Other" craft names to turn into categories
 - [ ] Basic users, jobs and reviews lists
