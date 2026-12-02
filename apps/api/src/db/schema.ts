@@ -343,6 +343,71 @@ export const offers = pgTable(
   ],
 );
 
+// ---------- Phase 7: chat ----------
+
+/**
+ * One conversation per client account and craftsman profile. Started by the client from a
+ * craftsman's profile or an accepted offer (job_id remembers the latest linked job).
+ */
+export const conversations = pgTable(
+  "conversations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientUserId: uuid("client_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    craftsmanProfileId: uuid("craftsman_profile_id")
+      .notNull()
+      .references(() => craftsmanProfiles.id, { onDelete: "cascade" }),
+    jobId: uuid("job_id").references(() => jobs.id, { onDelete: "set null" }),
+    lastMessageAt: timestamp("last_message_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("conversations_pair_unique").on(t.clientUserId, t.craftsmanProfileId),
+    index("conversations_craftsman_idx").on(t.craftsmanProfileId, t.lastMessageAt),
+    index("conversations_client_idx").on(t.clientUserId, t.lastMessageAt),
+  ],
+);
+
+export const MESSAGE_KINDS = ["text", "image", "location"] as const;
+export type MessageKind = (typeof MESSAGE_KINDS)[number];
+
+/** A chat message: text, an ImageKit photo, or a location pin. read_at is set when the other side opens it. */
+export const messages = pgTable(
+  "messages",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => conversations.id, { onDelete: "cascade" }),
+    senderUserId: uuid("sender_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: MESSAGE_KINDS }).notNull().default("text"),
+    body: text("body"),
+    imageFileId: text("image_file_id"),
+    imagePath: text("image_path"),
+    latitude: doublePrecision("latitude"),
+    longitude: doublePrecision("longitude"),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("messages_kind_check", sql`${t.kind} in ('text', 'image', 'location')`),
+    check(
+      "messages_kind_fields",
+      sql`(${t.kind} = 'text' and ${t.body} is not null and char_length(${t.body}) between 1 and 2000)
+        or (${t.kind} = 'image' and ${t.imageFileId} is not null and ${t.imagePath} is not null)
+        or (${t.kind} = 'location' and ${t.latitude} between -90 and 90 and ${t.longitude} between -180 and 180)`,
+    ),
+    index("messages_conversation_idx").on(t.conversationId, t.createdAt),
+  ],
+);
+
+export type Conversation = typeof conversations.$inferSelect;
+export type Message = typeof messages.$inferSelect;
+
 export type Job = typeof jobs.$inferSelect;
 export type Offer = typeof offers.$inferSelect;
 
