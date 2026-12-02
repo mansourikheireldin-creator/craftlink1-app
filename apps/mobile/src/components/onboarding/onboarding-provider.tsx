@@ -13,6 +13,7 @@ import {
   saveProfessionalProfile,
   saveRole,
   submitCraftsmanProfile,
+  switchMode,
   type AreaHoursInput,
   type ClientProfileEditInput,
   type ClientProfileInput,
@@ -55,6 +56,11 @@ type OnboardingContextValue = {
   saveAreaHours: (input: AreaHoursInput) => Promise<OnboardingState>;
   /** Saves the client's names and public phone after onboarding (Phase 5). */
   saveClientEdits: (input: ClientProfileEditInput) => Promise<OnboardingState>;
+  /**
+   * Switches the active mode. To a mode without a profile yet, it starts that sign-up
+   * ("become a craftsman"); the root layout's guards follow the new state.
+   */
+  switchMode: (role: Role) => Promise<OnboardingState>;
   /** Leaves the success screen; the root layout's guards then open the role's home. */
   finishWelcome: () => void;
 };
@@ -138,7 +144,10 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
       status: 'ready',
       // Raised in the same update as the completed state, so the guards never see "complete"
       // without it and skip the success screen.
-      ...(next.step === 'complete' && session?.state?.step !== 'complete' ? { showWelcome: true } : {}),
+      // Only for a newly finished mode: switching back to an existing mode skips it.
+      ...(next.step === 'complete' && next.role && !(session?.state?.modes ?? []).includes(next.role)
+        ? { showWelcome: true }
+        : {}),
     });
     void saveCompletedHint(userId, completedRole(next));
     if (next.step === 'complete') {
@@ -176,6 +185,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     saveProfessional: async (input) => apply(await saveProfessionalProfile(await getToken(), input)),
     saveAreaHours: async (input) => apply(await saveAreaHours(await getToken(), input)),
     saveClientEdits: async (input) => apply(await saveClientProfileEdit(await getToken(), input)),
+    switchMode: async (role) => apply(await switchMode(await getToken(), role)),
     finishWelcome: () => {
       if (userId) patch(userId, { showWelcome: false });
     },

@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { clientProfiles } from "@/db/schema";
 import { requireClerkUserId } from "@/lib/auth";
 import { ApiError, handler, json, preflight, readJson } from "@/lib/http";
-import { isMinor, loadOnboardingState, toOnboardingState } from "@/lib/onboarding/state";
+import { isMinor, loadOnboardingState } from "@/lib/onboarding/state";
 import { ensureUser } from "@/lib/users";
 
 /**
@@ -22,7 +22,7 @@ export const POST = handler("POST /api/onboarding/safety-acknowledgement", async
     where: eq(clientProfiles.userId, user.id),
   });
   if (!profile) throw new ApiError(409, "profile_required");
-  if (profile.onboardingCompletedAt) return json(req, { state: toOnboardingState(user, profile) });
+  if (profile.onboardingCompletedAt) return json(req, { state: await loadOnboardingState(user) });
   if (!isMinor(profile.birthDate)) throw new ApiError(409, "not_required");
 
   const now = new Date();

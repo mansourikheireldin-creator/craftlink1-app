@@ -2,6 +2,7 @@ import { useUser } from '@clerk/expo';
 import { router, type Href } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { ModeSwitchCard } from '@/components/account/mode-switch-card';
 import { SignOutButton } from '@/components/auth/sign-out-button';
 import { Avatar } from '@/components/directory/avatar';
 import { ClientScreen } from '@/components/directory/client-screen';
@@ -65,6 +66,8 @@ export default function AccountScreen() {
             </Pressable>
           ))}
         </View>
+
+        <ModeSwitchCard target="craftsman" />
 
         <View className="mt-6">
           <SignOutButton />

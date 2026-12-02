@@ -2,6 +2,7 @@ import { useUser } from '@clerk/expo';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { ModeSwitchCard } from '@/components/account/mode-switch-card';
 import { SignOutButton } from '@/components/auth/sign-out-button';
 import { Avatar } from '@/components/directory/avatar';
 import { ClientScreen } from '@/components/directory/client-screen';
@@ -83,6 +84,8 @@ export default function CraftsmanMoreScreen() {
           <View className="h-px" style={{ backgroundColor: colors.ob.border }} />
           <Row label="الدعم والمساعدة" icon={{ ios: 'questionmark.circle', material: 'help' }} soon />
         </View>
+
+        <ModeSwitchCard target="client" />
 
         <View className="mt-6">
           <SignOutButton />

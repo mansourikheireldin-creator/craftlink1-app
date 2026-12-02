@@ -36,8 +36,11 @@ export type AreaHoursInput = { mainCommune: string; servedCommunes: string[]; wo
 export type ProfessionalProfileInput = { bio: string | null; photo: ImageRef | null; portfolio: ImageRef[] };
 
 export type OnboardingState = {
+  /** The active mode. */
   role: Role | null;
   step: OnboardingStep;
+  /** Modes with a finished profile; the account can switch between them. */
+  modes: Role[];
   requiresSafetyNotice: boolean;
   completedAt: string | null;
   profile: {
@@ -140,6 +143,11 @@ export type ClientProfileEditInput = Omit<ClientProfileInput, 'birthDate'>;
 
 export async function saveClientProfileEdit(token: string | null, input: ClientProfileEditInput) {
   return (await apiRequest<StateResponse>('/api/client/profile', { token, method: 'PUT', body: input })).state;
+}
+
+/** PUT /api/account/mode: switch the active mode (or start "become a craftsman"). */
+export async function switchMode(token: string | null, role: Role) {
+  return (await apiRequest<StateResponse>('/api/account/mode', { token, method: 'PUT', body: { role } })).state;
 }
 
 export async function saveAreaHours(token: string | null, input: AreaHoursInput) {

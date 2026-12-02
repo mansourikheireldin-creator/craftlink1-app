@@ -11,6 +11,7 @@ import { jsonResponse, mockFetch, sentBody } from '@/test-utils/fetch';
 const state = (changes: Partial<OnboardingState>): OnboardingState => ({
   role: null,
   step: 'role',
+  modes: [],
   requiresSafetyNotice: false,
   completedAt: null,
   profile: null,

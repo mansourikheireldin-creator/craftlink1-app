@@ -12,6 +12,7 @@ const USER = 'user_test123';
 const state = (changes: Partial<OnboardingState>): OnboardingState => ({
   role: null,
   step: 'role',
+  modes: [],
   requiresSafetyNotice: false,
   completedAt: null,
   profile: null,
@@ -47,6 +48,29 @@ describe('first launch after sign-up', () => {
 
     expect(result.current.gate).toBe('loading');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('switching modes (Phase 5)', () => {
+  const client = state({ role: 'client', step: 'complete', modes: ['client'] });
+
+  it('"become a craftsman" opens the craftsman sign-up; cancelling goes straight back home', async () => {
+    const fetchMock = mockFetch()
+      .mockResolvedValueOnce(reply(client))
+      .mockResolvedValueOnce(reply(state({ role: 'craftsman', step: 'craftsman_profile', modes: ['client'] })))
+      .mockResolvedValueOnce(reply(client));
+    const { result } = await launchApp();
+    await waitFor(() => expect(result.current.appRole).toBe('client'));
+
+    await act(() => result.current.switchMode('craftsman'));
+    expect(fetchMock.mock.calls[1][0]).toBe('https://api.test/api/account/mode');
+    expect(sentBody(fetchMock, 1)).toEqual({ role: 'craftsman' });
+    expect(result.current.gate).toBe('onboarding');
+
+    // Back to an existing mode: no welcome screen in between.
+    await act(() => result.current.switchMode('client'));
+    expect(result.current.gate).toBe('app');
+    expect(result.current.appRole).toBe('client');
   });
 });
 

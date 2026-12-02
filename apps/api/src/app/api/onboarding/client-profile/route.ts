@@ -4,7 +4,7 @@ import { clientProfiles } from "@/db/schema";
 import { requireClerkUserId } from "@/lib/auth";
 import { ApiError, handler, json, preflight, readJson } from "@/lib/http";
 import { ADULT_AGE } from "@/lib/onboarding/age";
-import { toOnboardingState } from "@/lib/onboarding/state";
+import { loadOnboardingState } from "@/lib/onboarding/state";
 import { validateClientProfile } from "@/lib/onboarding/validation";
 import { ensureUser } from "@/lib/users";
 
@@ -54,7 +54,7 @@ export const PUT = handler("PUT /api/onboarding/client-profile", async (req) => 
     .returning();
 
   if (!profile) throw new ApiError(409, "already_completed");
-  return json(req, { state: toOnboardingState(user, profile) });
+  return json(req, { state: await loadOnboardingState(user) });
 });
 
 export const OPTIONS = preflight;

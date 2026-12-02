@@ -1,4 +1,5 @@
 import { useUser } from '@clerk/expo';
+import * as Sentry from '@sentry/react-native';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -8,6 +9,7 @@ import { SegmentedChoice, Stepper } from '@/components/onboarding/craftsman-cont
 import { useCraftsmanDraft } from '@/components/onboarding/craftsman-draft';
 import { FieldCard, TextFieldCard } from '@/components/onboarding/form-field';
 import { OnboardingButton } from '@/components/onboarding/onboarding-button';
+import { useOnboarding } from '@/components/onboarding/onboarding-provider';
 import { OnboardingScreen, ScreenHeading } from '@/components/onboarding/onboarding-screen';
 import { colors } from '@/constants/colors';
 import {
@@ -38,15 +40,32 @@ export default function CraftsmanInfoScreen() {
   const [touched, setTouched] = useState<Partial<Record<PersonalField, boolean>>>({});
   const [pickerOpen, setPickerOpen] = useState(false);
 
-  // First visit: start from the Clerk name, as the client form does.
+  const { state, switchMode } = useOnboarding();
+  const client = state?.profile;
+  // A client becoming a craftsman can go back to client mode from here.
+  const fromClient = state?.modes.includes('client') ?? false;
+
+  // First visit: start from the client profile (becoming a craftsman) or the Clerk name.
   useEffect(() => {
-    if (!hydrated || p.firstName || p.lastName || !user) return;
-    if (user.firstName || user.lastName) {
+    if (!hydrated || p.firstName || p.lastName) return;
+    if (fromClient && client) {
+      update('personal', { firstName: client.firstName, lastName: client.lastName, birthDate: client.birthDate });
+    } else if (user?.firstName || user?.lastName) {
       update('personal', { firstName: user.firstName ?? '', lastName: user.lastName ?? '' });
     }
     // Only once the draft is loaded; later edits are the user's.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, user]);
+  }, [hydrated, user, fromClient]);
+
+  const goBack = () => {
+    if (router.canGoBack()) router.back();
+    else if (fromClient) {
+      switchMode('client').catch((err: unknown) =>
+        Sentry.captureException(err, { tags: { area: 'onboarding', action: 'cancel_become_craftsman' } }),
+      );
+    }
+    else router.replace('/onboarding/role');
+  };
 
   const today = new Date();
   const errors = validatePersonal(p, today);
@@ -74,7 +93,7 @@ export default function CraftsmanInfoScreen() {
     <OnboardingScreen
       step={STEP_NUMBER.info}
       totalSteps={CRAFTSMAN_TOTAL_STEPS}
-      onBack={() => (router.canGoBack() ? router.back() : router.replace('/onboarding/role'))}
+      onBack={goBack}
       footer={<OnboardingButton label="متابعة" onPress={handleContinue} disabled={!hydrated || !isValid} />}>
       <ScreenHeading title="عرّفنا بنفسك" subtitle="هذه المعلومات تساعد العملاء على التعرف عليك" />
 

@@ -3,7 +3,7 @@ import { db } from "@/db";
 import { clientProfiles } from "@/db/schema";
 import { requireClerkUserId } from "@/lib/auth";
 import { ApiError, handler, json, preflight, readJson } from "@/lib/http";
-import { toOnboardingState } from "@/lib/onboarding/state";
+import { loadOnboardingState } from "@/lib/onboarding/state";
 import { validateClientProfileEdit } from "@/lib/onboarding/validation";
 import { ensureUser } from "@/lib/users";
 
@@ -20,7 +20,7 @@ export const PUT = handler("PUT /api/client/profile", async (req) => {
   if (!result.ok) throw new ApiError(422, "validation_failed", result.errors);
   const v = result.value;
 
-  const [updated] = await db
+  await db
     .update(clientProfiles)
     .set({
       firstName: v.firstName,
@@ -29,10 +29,9 @@ export const PUT = handler("PUT /api/client/profile", async (req) => {
       showPublicPhone: v.showPublicPhone,
       updatedAt: new Date(),
     })
-    .where(eq(clientProfiles.id, profile.id))
-    .returning();
+    .where(eq(clientProfiles.id, profile.id));
 
-  return json(req, { state: toOnboardingState(user, updated) });
+  return json(req, { state: await loadOnboardingState(user) });
 });
 
 export const OPTIONS = preflight;

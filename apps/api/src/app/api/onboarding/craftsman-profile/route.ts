@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import {
-  clientProfiles,
   craftsmanCrafts,
   craftsmanPortfolioPhotos,
   craftsmanProfiles,
@@ -34,17 +33,12 @@ export const POST = handler("POST /api/onboarding/craftsman-profile", async (req
   const user = await ensureUser(await requireClerkUserId(req));
   if (user.role !== "craftsman") throw new ApiError(409, "role_required");
 
-  const [existing, clientProfile] = await Promise.all([
-    db.query.craftsmanProfiles.findFirst({
-      where: eq(craftsmanProfiles.userId, user.id),
-      columns: { id: true },
-    }),
-    db.query.clientProfiles.findFirst({
-      where: eq(clientProfiles.userId, user.id),
-      columns: { onboardingCompletedAt: true },
-    }),
-  ]);
-  if (existing || clientProfile?.onboardingCompletedAt) throw new ApiError(409, "already_completed");
+  // A client may add a craftsman profile ("become a craftsman", Phase 5); only one per account.
+  const existing = await db.query.craftsmanProfiles.findFirst({
+    where: eq(craftsmanProfiles.userId, user.id),
+    columns: { id: true },
+  });
+  if (existing) throw new ApiError(409, "already_completed");
 
   const result = validateCraftsmanProfile(await readJson(req), await loadCatalogSlugs());
   if (!result.ok) {
