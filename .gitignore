@@ -61,3 +61,7 @@ Thumbs.db
 
 # ── Legacy backup of the old craftlink submodule (now apps/mobile). Delete after verification.
 /craftlink/
+
+# ── Local tools and secrets that must never be uploaded ─────
+/cmdline-tools/
+*firebase-adminsdk*.json
