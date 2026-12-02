@@ -7,6 +7,7 @@ import { validateMessage } from "@/lib/chat/validation";
 import { ApiError, handler, json, preflight, readJson } from "@/lib/http";
 import { verifyUserImage } from "@/lib/imagekit";
 import { isBlocked } from "@/lib/blocks";
+import { emit } from "@/lib/events";
 import { ensureUser } from "@/lib/users";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -59,6 +60,7 @@ export const POST = handler<Ctx>("POST /api/conversations/:id/messages", async (
     db.update(conversations).set({ lastMessageAt: now }).where(eq(conversations.id, id)),
   ]);
 
+  await emit("craft/message.sent", { messageId: message.id });
   return json(req, { message }, 201);
 });
 

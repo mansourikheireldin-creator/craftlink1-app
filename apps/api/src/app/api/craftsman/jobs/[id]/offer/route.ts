@@ -5,6 +5,7 @@ import { requireClerkUserId } from "@/lib/auth";
 import { ApiError, handler, json, preflight, readJson } from "@/lib/http";
 import { getCraftsmanJob, requireCraftsman } from "@/lib/jobs/craftsman-queries";
 import { validateOffer } from "@/lib/jobs/validation";
+import { emit } from "@/lib/events";
 import { ensureUser } from "@/lib/users";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -44,6 +45,7 @@ export const PUT = handler<Ctx>("PUT /api/craftsman/jobs/:id/offer", async (req,
     })
     .returning({ id: offers.id });
   if (!saved) throw new ApiError(409, "offer_final");
+  await emit("craft/offer.sent", { offerId: saved.id });
 
   return json(req, { job: await getCraftsmanJob(job.id, profileId, user.id) });
 });

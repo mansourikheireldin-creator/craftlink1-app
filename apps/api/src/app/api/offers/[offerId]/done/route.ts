@@ -7,6 +7,7 @@ import { getCraftsmanJob, requireCraftsman } from "@/lib/jobs/craftsman-queries"
 import { loadOfferForUser } from "@/lib/jobs/offer-access";
 import { getMyJob } from "@/lib/jobs/queries";
 import { doneAction } from "@/lib/jobs/rules";
+import { emit } from "@/lib/events";
 import { ensureUser } from "@/lib/users";
 
 type Ctx = { params: Promise<{ offerId: string }> };
@@ -50,6 +51,7 @@ export const POST = handler<Ctx>("POST /api/offers/:offerId/done", async (req, c
           ),
         ),
     ]);
+    await emit("craft/offer.completed", { offerId: offer.id });
   }
 
   if (side === "client") return json(req, { job: await getMyJob(offer.jobId, user.id) });

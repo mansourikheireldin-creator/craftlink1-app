@@ -16,6 +16,7 @@ import { Platform, useColorScheme } from 'react-native';
 import '@/global.css';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import { OnboardingGateFallback } from '@/components/onboarding/onboarding-gate-fallback';
+import { PushRegistrar } from '@/components/push-registrar';
 import { OnboardingProvider, useOnboarding } from '@/components/onboarding/onboarding-provider';
 
 Sentry.init({
@@ -124,6 +125,7 @@ function RootLayout() {
     <ClerkProvider publishableKey={publishableKey!} tokenCache={tokenCache}>
       <OnboardingProvider>
         <RootNavigator />
+        <PushRegistrar />
       </OnboardingProvider>
     </ClerkProvider>
   );

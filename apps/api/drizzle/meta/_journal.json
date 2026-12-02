@@ -71,6 +71,13 @@
       "when": 1796227551485,
       "tag": "0009_bans",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796230233513,
+      "tag": "0010_push_tokens",
+      "breakpoints": true
     }
   ]
 }

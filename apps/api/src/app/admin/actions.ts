@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { craftsmanProfiles, jobs, offers, reports, users } from "@/db/schema";
 import { requireAdmin } from "@/lib/admin";
+import { emit } from "@/lib/events";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -24,6 +25,7 @@ export async function approveVerification(form: FormData) {
     .update(craftsmanProfiles)
     .set({ verificationStatus: "verified", verificationNote: null, verifiedAt: now, updatedAt: now })
     .where(and(eq(craftsmanProfiles.id, profileId), eq(craftsmanProfiles.verificationStatus, "pending")));
+  await emit("craft/verification.decided", { profileId });
   revalidatePath("/admin/verification");
   revalidatePath("/admin");
 }
@@ -37,6 +39,7 @@ export async function rejectVerification(form: FormData) {
     .update(craftsmanProfiles)
     .set({ verificationStatus: "rejected", verificationNote: note, updatedAt: new Date() })
     .where(and(eq(craftsmanProfiles.id, profileId), eq(craftsmanProfiles.verificationStatus, "pending")));
+  await emit("craft/verification.decided", { profileId });
   revalidatePath("/admin/verification");
   revalidatePath("/admin");
 }

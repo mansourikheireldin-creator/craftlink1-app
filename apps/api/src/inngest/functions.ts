@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { deleteUserFolder } from "@/lib/imagekit";
+import { notifyFunctions } from "./notify";
 import {
   inngest,
   type ClerkUserCreatedData,
@@ -94,4 +95,4 @@ export const syncUserDeleted = inngest.createFunction(
   },
 );
 
-export const functions = [syncUserCreated, syncUserUpdated, syncUserDeleted];
+export const functions = [syncUserCreated, syncUserUpdated, syncUserDeleted, ...notifyFunctions];

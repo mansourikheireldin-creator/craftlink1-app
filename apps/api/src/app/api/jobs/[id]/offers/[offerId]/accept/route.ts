@@ -5,6 +5,7 @@ import { requireClerkUserId } from "@/lib/auth";
 import { ApiError, handler, json, preflight, readJson } from "@/lib/http";
 import { getMyJob, requireClient } from "@/lib/jobs/queries";
 import { acceptRefusal } from "@/lib/jobs/rules";
+import { emit } from "@/lib/events";
 import { ensureUser } from "@/lib/users";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -55,6 +56,7 @@ export const POST = handler<Ctx>("POST /api/jobs/:id/offers/:offerId/accept", as
       : []),
   ]);
 
+  await emit("craft/offer.accepted", { offerId });
   return json(req, { job: await getMyJob(id, user.id) });
 });
 

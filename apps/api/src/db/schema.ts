@@ -493,6 +493,25 @@ export const reports = pgTable(
   ],
 );
 
+// ---------- Push notifications ----------
+
+/** Expo push tokens, one row per device. A token moves to whoever signs in on that device. */
+export const pushTokens = pgTable(
+  "push_tokens",
+  {
+    token: text("token").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    platform: text("platform", { enum: ["ios", "android"] }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("push_tokens_platform", sql`${t.platform} in ('ios', 'android')`),
+    index("push_tokens_user_idx").on(t.userId),
+  ],
+);
+
 // ---------- Phase 8: reviews ----------
 
 /** The client's review of a completed offer: one per offer, 1–5 stars and optional text. */

@@ -52,7 +52,7 @@ Legend: `- [ ]` to do · `- [x]` done
 - [x] API client that sends the Clerk token (in development it follows the dev server's host)
 - [ ] Data cache (React Query)
 - [x] Sentry in the mobile app (tagged with Clerk user ID only)
-- [ ] Register for Expo push notifications and save the token (`push_tokens`)
+- [x] Register for Expo push notifications and save the token (`push_tokens`, migration 0010); needs an EAS project + development build to actually receive
 
 ## Phase 3: Onboarding
 - [x] "Are you a craftsman or looking for a craftsman?" screen
@@ -96,7 +96,7 @@ Legend: `- [ ]` to do · `- [x]` done
 - [x] Drizzle schema: `jobs` (with `offers_closed`), `job_photos`, `offers` (migration 0004, applied to `dev`)
 - [x] Client creates a job: craft, description, photos, commune, urgency; "طلباتي" lists the client's jobs
 - [ ] Optional GPS location on a job (needs `expo-location` and a permission prompt)
-- [ ] Inngest: notify matching craftsmen (same craft and served commune) with a push notification
+- [x] Inngest: notify matching craftsmen (same craft and served commune) with a push notification
 - [x] Craftsman: list of open jobs that match them (craft + served commune, never their own), and job details
 - [x] Craftsman sends an offer (estimate in DZD and a message); can update or withdraw it while pending
 - [x] Client sees offers and accepts one (opening a chat comes with Phase 7)
@@ -109,7 +109,7 @@ Legend: `- [ ]` to do · `- [x]` done
 - [x] Conversations list (polls about every 30 seconds) with unread counts; client tab "المحادثات" replaces Favorites
 - [x] Chat screen (polls about every 4 seconds while open): text, photos and location pins (open Google Maps)
 - [x] Chat can start from a profile or from an accepted offer (linked to the job)
-- [ ] Inngest: push notification for each new message, idempotent by event ID
+- [x] Inngest: push notification for each new message (not between blocked users)
 - [x] Read receipts (`read_at`)
 - [x] Blocked users cannot message each other
 
@@ -117,12 +117,12 @@ Legend: `- [ ]` to do · `- [x]` done
 - [x] Either side marks an accepted job as done, and the other confirms (per accepted offer); the job completes when all accepted offers are done
 - [x] Client reviews after confirmation: 1–5 stars and text, one per accepted offer
 - [x] Update the craftsman's rating average and count (shown on cards and the profile, with the latest reviews)
-- [ ] Inngest: send a review reminder after the job is done
+- [x] Inngest: send a review reminder 24 h after the job is done (if not reviewed)
 
 ## Phase 9: Craftsman verification
 - [x] Craftsman uploads certificates as private ImageKit files (المزيد → توثيق الحساب; server checks `isPrivateFile`)
 - [x] Verification status: none, pending, verified, rejected (until the admin panel, Claude approves/rejects in the database on request)
-- [ ] Notify the craftsman when the admin decides
+- [x] Notify the craftsman when the admin decides
 - [x] Verified badge in the directory and on the profile
 
 ## Phase 10: Safety

@@ -6,6 +6,7 @@ import { verifyUserImage } from "@/lib/imagekit";
 import { listMyJobs, requireClient } from "@/lib/jobs/queries";
 import { validateJob } from "@/lib/jobs/validation";
 import { loadCatalogSlugs } from "@/lib/onboarding/catalog";
+import { emit } from "@/lib/events";
 import { ensureUser } from "@/lib/users";
 
 /** GET /api/jobs: the signed-in client's own requests, newest first. */
@@ -47,6 +48,7 @@ export const POST = handler("POST /api/jobs", async (req) => {
       : []),
   ]);
 
+  await emit("craft/job.created", { jobId });
   return json(req, { id: jobId, jobs: await listMyJobs(user.id) }, 201);
 });
 
