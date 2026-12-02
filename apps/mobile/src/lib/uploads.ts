@@ -79,6 +79,7 @@ async function uploadOne(
   index: number,
   auth: UploadAuthResponse,
   signed: UploadAuthResponse['uploads'][number],
+  isPrivate: boolean,
 ): Promise<ImageRef> {
   const file = await prepareImage(uri);
   const name = `photo-${Date.now()}-${index}.${file.ext}`;
@@ -87,6 +88,8 @@ async function uploadOne(
   form.append('fileName', name);
   form.append('folder', auth.folder);
   form.append('useUniqueFileName', 'true');
+  // Private files (certificates) only open through URLs signed by the server, for admins.
+  if (isPrivate) form.append('isPrivateFile', 'true');
   form.append('publicKey', auth.publicKey);
   form.append('token', signed.token);
   form.append('expire', String(signed.expire));
@@ -154,12 +157,19 @@ export function withDevCode(message: string, code: string): string {
   return __DEV__ ? `${message} (${code})` : message;
 }
 
-/** Uploads local images (at most two at a time) and returns their ImageKit references in order. */
-export async function uploadImages(token: string | null, uris: string[]): Promise<ImageRef[]> {
+/**
+ * Uploads local images (at most two at a time) and returns their ImageKit references in order.
+ * `private` uploads them as private files (verification certificates).
+ */
+export async function uploadImages(
+  token: string | null,
+  uris: string[],
+  options: { private?: boolean } = {},
+): Promise<ImageRef[]> {
   if (uris.length === 0) return [];
   const auth = await apiRequest<UploadAuthResponse>(`/api/uploads/imagekit-auth?count=${uris.length}`, { token });
   try {
-    return await mapLimit(uris, UPLOAD_CONCURRENCY, (uri, i) => uploadOne(uri, i, auth, auth.uploads[i]));
+    return await mapLimit(uris, UPLOAD_CONCURRENCY, (uri, i) => uploadOne(uri, i, auth, auth.uploads[i], options.private ?? false));
   } catch (err) {
     // Status and reason only — never the file, token or signature.
     Sentry.captureException(err, {

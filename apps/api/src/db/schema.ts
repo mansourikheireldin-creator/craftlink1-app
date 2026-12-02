@@ -103,6 +103,9 @@ export const communes = pgTable(
   (t) => [unique("communes_wilaya_name_fr_unique").on(t.wilayaCode, t.nameFr)],
 );
 
+export const VERIFICATION_STATUSES = ["none", "pending", "verified", "rejected"] as const;
+export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
+
 export const QUALIFICATIONS = ["certificate", "experience_only"] as const;
 export type Qualification = (typeof QUALIFICATIONS)[number];
 
@@ -132,6 +135,11 @@ export const craftsmanProfiles = pgTable(
     /** Review totals (Phase 8), kept in step with `reviews` so the average is cheap to show. */
     ratingSum: integer("rating_sum").notNull().default(0),
     ratingCount: integer("rating_count").notNull().default(0),
+    /** Phase 9: certificate review. An admin moves pending → verified or rejected (with a note). */
+    verificationStatus: text("verification_status", { enum: VERIFICATION_STATUSES }).notNull().default("none"),
+    verificationNote: text("verification_note"),
+    verificationSubmittedAt: timestamp("verification_submitted_at", { withTimezone: true }),
+    verifiedAt: timestamp("verified_at", { withTimezone: true }),
     bio: text("bio"),
     /** Profile photo on ImageKit: both set or both null. Local device URIs are never stored. */
     photoFileId: text("photo_file_id"),
@@ -155,6 +163,10 @@ export const craftsmanProfiles = pgTable(
       sql`(${t.photoFileId} is null) = (${t.photoPath} is null)`,
     ),
     index("craftsman_profiles_main_commune_idx").on(t.mainCommuneSlug),
+    check(
+      "craftsman_profiles_verification_status",
+      sql`${t.verificationStatus} in ('none', 'pending', 'verified', 'rejected')`,
+    ),
   ],
 );
 
@@ -417,6 +429,19 @@ export const messages = pgTable(
 
 export type Conversation = typeof conversations.$inferSelect;
 export type Message = typeof messages.$inferSelect;
+
+// ---------- Phase 9: verification ----------
+
+/** Certificates a craftsman sent for verification: PRIVATE ImageKit files, only admins open them. At most 5. */
+export const craftsmanCertificates = pgTable("craftsman_certificates", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  profileId: uuid("profile_id")
+    .notNull()
+    .references(() => craftsmanProfiles.id, { onDelete: "cascade" }),
+  fileId: text("file_id").notNull().unique(),
+  filePath: text("file_path").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 // ---------- Phase 8: reviews ----------
 

@@ -23,10 +23,14 @@ export type CraftsmanSummary = {
   /** Sorted by weekday (0 = Sunday); times HH:MM. */
   workingHours: WorkingHour[];
   availableNow: boolean;
+  /** Phase 9: certificate review status, and the admin's note when rejected. */
+  verification?: { status: VerificationStatus; note: string | null };
   bio: string | null;
   photo: ImageRef | null;
   portfolio: ImageRef[];
 };
+
+export type VerificationStatus = 'none' | 'pending' | 'verified' | 'rejected';
 
 /** weekday as Date#getDay (0 = Sunday); times HH:MM. */
 export type WorkingHour = { weekday: number; start: string; end: string };
@@ -152,6 +156,13 @@ export type CraftsInput = Pick<CraftsmanProfileInput, 'primaryCraft' | 'specialt
 
 export async function saveCrafts(token: string | null, input: CraftsInput) {
   return (await apiRequest<StateResponse>('/api/craftsman/crafts', { token, method: 'PUT', body: input })).state;
+}
+
+/** POST /api/craftsman/verification: certificates (private ImageKit files) sent for review. */
+export async function submitVerification(token: string | null, certificates: ImageRef[]) {
+  return (
+    await apiRequest<StateResponse>('/api/craftsman/verification', { token, method: 'POST', body: { certificates } })
+  ).state;
 }
 
 /** PUT /api/account/mode: switch the active mode (or start "become a craftsman"). */

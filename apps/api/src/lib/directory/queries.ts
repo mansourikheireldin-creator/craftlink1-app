@@ -38,6 +38,8 @@ export type CraftsmanCard = {
   mainCommune: CommuneName;
   /** Phase 8: average of the client reviews (one decimal), null when there are none. */
   rating: { average: number | null; count: number };
+  /** Phase 9: certificates checked by an admin. */
+  verified: boolean;
 };
 
 const ratingOf = (sum: number, count: number) => ({
@@ -105,6 +107,7 @@ export async function listCraftsmen(f: DirectoryFilters): Promise<{ items: Craft
       experienceYears: cp.experienceYears,
       ratingSum: cp.ratingSum,
       ratingCount: cp.ratingCount,
+      verificationStatus: cp.verificationStatus,
       craftSlug: crafts.slug,
       craftNameAr: crafts.nameAr,
       craftNameFr: crafts.nameFr,
@@ -136,6 +139,7 @@ export async function listCraftsmen(f: DirectoryFilters): Promise<{ items: Craft
       otherCraftName: r.otherCraftName,
       mainCommune: { slug: r.communeSlug, nameAr: r.communeNameAr, nameFr: r.communeNameFr },
       rating: ratingOf(r.ratingSum, r.ratingCount),
+      verified: r.verificationStatus === "verified",
     })),
   };
 }
@@ -168,6 +172,7 @@ export async function getCraftsman(id: string): Promise<CraftsmanDetails | null>
         bio: cp.bio,
         ratingSum: cp.ratingSum,
         ratingCount: cp.ratingCount,
+        verificationStatus: cp.verificationStatus,
         communeSlug: communes.slug,
         communeNameAr: communes.nameAr,
         communeNameFr: communes.nameFr,
@@ -241,6 +246,7 @@ export async function getCraftsman(id: string): Promise<CraftsmanDetails | null>
     workingHours: hourRows.map((h) => ({ weekday: h.weekday, start: h.start.slice(0, 5), end: h.end.slice(0, 5) })),
     portfolio: photoRows,
     rating: ratingOf(p.ratingSum, p.ratingCount),
+    verified: p.verificationStatus === "verified",
     reviews: reviewRows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
   };
 }

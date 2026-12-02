@@ -20,6 +20,8 @@ export type CraftsmanCard = {
   mainCommune: CommuneName;
   /** Average of the client reviews (one decimal), null when there are none (Phase 8). */
   rating: { average: number | null; count: number };
+  /** Phase 9: certificates checked by an admin. Optional so an older API can't break the app. */
+  verified?: boolean;
 };
 
 export type CraftsmanDetails = Omit<CraftsmanCard, 'primaryCraft' | 'otherCraftName'> & {

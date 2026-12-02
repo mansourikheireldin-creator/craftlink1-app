@@ -50,6 +50,13 @@
       "when": 1796216865279,
       "tag": "0006_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796219227842,
+      "tag": "0007_verification",
+      "breakpoints": true
     }
   ]
 }

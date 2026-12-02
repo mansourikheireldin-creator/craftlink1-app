@@ -9,7 +9,7 @@ import { useStartChat } from '@/components/chat/use-start-chat';
 import { Avatar } from '@/components/directory/avatar';
 import { useOnboarding } from '@/components/onboarding/onboarding-provider';
 import { CLIENT_MAX_WIDTH } from '@/components/directory/client-screen';
-import { AvailableBadge, experienceLabel } from '@/components/directory/craftsman-card';
+import { AvailableBadge, experienceLabel, VerifiedBadge } from '@/components/directory/craftsman-card';
 import { RatingBadge, Stars } from '@/components/directory/stars';
 import { EmptyState, LOAD_ERROR, LoadingRow } from '@/components/directory/ui';
 import { craftIcon } from '@/components/onboarding/craftsman-controls';
@@ -159,6 +159,7 @@ export default function CraftsmanProfileScreen() {
                   <Text className="font-tajawal-medium text-[14px] text-ob-muted">{QUALIFICATION[c.qualification]}</Text>
                 </View>
                 <RatingBadge rating={c.rating} />
+                {c.verified ? <VerifiedBadge size={16} /> : null}
               </View>
             </View>
 

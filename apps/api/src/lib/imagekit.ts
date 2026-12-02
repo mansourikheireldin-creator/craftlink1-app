@@ -56,7 +56,11 @@ export type StoredImage = { fileId: string; filePath: string };
  * Confirms with ImageKit that the file exists, is an image, and lives in the user's own folder,
  * so nobody can attach another person's file by sending its id. Returns ImageKit's own path.
  */
-export async function verifyUserImage(image: StoredImage, userId: string): Promise<StoredImage> {
+export async function verifyUserImage(
+  image: StoredImage,
+  userId: string,
+  options: { private?: boolean } = {},
+): Promise<StoredImage> {
   const { privateKey } = config();
   const res = await fetch(`${API_BASE}/files/${encodeURIComponent(image.fileId)}/details`, {
     headers: { Authorization: `Basic ${Buffer.from(`${privateKey}:`).toString("base64")}` },
@@ -68,10 +72,12 @@ export async function verifyUserImage(image: StoredImage, userId: string): Promi
     throw new ApiError(502, "uploads_unavailable");
   }
 
-  const file = (await res.json()) as { fileId?: string; filePath?: string; fileType?: string };
+  const file = (await res.json()) as { fileId?: string; filePath?: string; fileType?: string; isPrivateFile?: boolean };
   const folder = `${userFolder(userId)}/`;
   if (file.fileType !== "image" || typeof file.filePath !== "string" || !file.filePath.startsWith(folder)) {
     throw new ApiError(422, "invalid_upload");
   }
+  // Certificates must be private files: their URLs only work when signed for an admin.
+  if (options.private && file.isPrivateFile !== true) throw new ApiError(422, "not_private");
   return { fileId: image.fileId, filePath: file.filePath };
 }

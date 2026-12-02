@@ -120,10 +120,10 @@ Legend: `- [ ]` to do · `- [x]` done
 - [ ] Inngest: send a review reminder after the job is done
 
 ## Phase 9: Craftsman verification
-- [ ] Craftsman uploads certificates as private ImageKit files
-- [ ] Verification status: none, pending, verified, rejected
+- [x] Craftsman uploads certificates as private ImageKit files (المزيد → توثيق الحساب; server checks `isPrivateFile`)
+- [x] Verification status: none, pending, verified, rejected (until the admin panel, Claude approves/rejects in the database on request)
 - [ ] Notify the craftsman when the admin decides
-- [ ] Verified badge in the directory and on the profile
+- [x] Verified badge in the directory and on the profile
 
 ## Phase 10: Safety
 - [ ] Report a profile, job, message or review (with a reason)

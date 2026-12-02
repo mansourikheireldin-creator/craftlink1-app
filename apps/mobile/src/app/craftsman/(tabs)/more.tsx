@@ -69,6 +69,12 @@ export default function CraftsmanMoreScreen() {
             icon={{ ios: 'eye', material: 'visibility' }}
             onPress={c ? () => router.push({ pathname: '/craftsmen/[id]', params: { id: c.id } }) : undefined}
           />
+          <View className="h-px" style={{ backgroundColor: colors.ob.border }} />
+          <Row
+            label={c?.verification?.status === 'verified' ? 'حسابك موثّق ✓' : 'توثيق الحساب'}
+            icon={{ ios: 'checkmark.seal', material: 'verified' }}
+            onPress={() => router.push('/craftsman/verification')}
+          />
         </View>
 
         <View className="mt-4 overflow-hidden rounded-[16px] border bg-ob-card" style={{ borderColor: colors.ob.border }}>

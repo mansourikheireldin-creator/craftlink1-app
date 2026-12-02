@@ -24,6 +24,8 @@ export async function loadCraftsmanSummary(userId: string): Promise<LoadedCrafts
       firstName: craftsmanProfiles.firstName,
       lastName: craftsmanProfiles.lastName,
       availableNow: craftsmanProfiles.availableNow,
+      verificationStatus: craftsmanProfiles.verificationStatus,
+      verificationNote: craftsmanProfiles.verificationNote,
       bio: craftsmanProfiles.bio,
       photoFileId: craftsmanProfiles.photoFileId,
       photoPath: craftsmanProfiles.photoPath,
@@ -87,6 +89,7 @@ export async function loadCraftsmanSummary(userId: string): Promise<LoadedCrafts
     // Postgres `time` comes back as HH:MM:SS; the app works in HH:MM.
     workingHours: days.map((d) => ({ weekday: d.weekday, start: d.start.slice(0, 5), end: d.end.slice(0, 5) })),
     availableNow: row.availableNow,
+    verification: { status: row.verificationStatus, note: row.verificationNote },
     completedAt: row.completedAt,
   };
 }

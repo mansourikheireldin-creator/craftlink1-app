@@ -9,6 +9,16 @@ import { craftLabel, type CraftsmanCard as Card } from '@/lib/directory';
 
 const cardShadow = '0px 2px 8px rgba(120, 84, 40, 0.07)';
 
+/** "موثّق" — certificates checked by an admin (Phase 9). */
+export function VerifiedBadge({ size = 15 }: { size?: number }) {
+  return (
+    <View accessible accessibilityLabel="حرفي موثّق" className="flex-row-reverse items-center gap-0.5">
+      <Icon ios="checkmark.seal.fill" material="verified" size={size} color={colors.ob.teal} />
+      <Text className="font-tajawal-bold text-[12px] text-ob-teal">موثّق</Text>
+    </View>
+  );
+}
+
 export function AvailableBadge({ compact = false }: { compact?: boolean }) {
   return (
     <View className={`flex-row-reverse items-center gap-1 rounded-full bg-ob-tealSoft ${compact ? 'px-2 py-0.5' : 'px-3 py-1'}`}>
@@ -42,6 +52,7 @@ export function CraftsmanCard({ craftsman: c }: { craftsman: Card }) {
           <Text numberOfLines={1} className="flex-1 text-right font-tajawal-bold text-[16px] text-ob-text">
             {c.firstName} {c.lastName}
           </Text>
+          {c.verified ? <VerifiedBadge /> : null}
           {c.availableNow ? <AvailableBadge compact /> : null}
         </View>
         <Text numberOfLines={1} className="text-right font-tajawal-medium text-[14px] text-ob-teal">

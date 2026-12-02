@@ -3,6 +3,7 @@ import * as Sentry from '@sentry/react-native';
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 
 import { NetworkError } from '@/lib/api';
+import type { ImageRef } from '@/lib/uploads';
 import {
   acknowledgeSafetyNotice,
   fetchOnboardingState,
@@ -14,6 +15,7 @@ import {
   saveProfessionalProfile,
   saveRole,
   submitCraftsmanProfile,
+  submitVerification,
   switchMode,
   type AreaHoursInput,
   type ClientProfileEditInput,
@@ -65,6 +67,8 @@ type OnboardingContextValue = {
   switchMode: (role: Role) => Promise<OnboardingState>;
   /** Saves the craftsman's primary craft and specialties (Phase 5). */
   saveCrafts: (input: CraftsInput) => Promise<OnboardingState>;
+  /** Sends certificates (already uploaded as private files) for verification (Phase 9). */
+  sendVerification: (certificates: ImageRef[]) => Promise<OnboardingState>;
   /** Leaves the success screen; the root layout's guards then open the role's home. */
   finishWelcome: () => void;
 };
@@ -191,6 +195,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     saveClientEdits: async (input) => apply(await saveClientProfileEdit(await getToken(), input)),
     switchMode: async (role) => apply(await switchMode(await getToken(), role)),
     saveCrafts: async (input) => apply(await saveCrafts(await getToken(), input)),
+    sendVerification: async (certificates) => apply(await submitVerification(await getToken(), certificates)),
     finishWelcome: () => {
       if (userId) patch(userId, { showWelcome: false });
     },

@@ -24,6 +24,8 @@ export type CraftsmanSummary = {
   /** One entry per working day, sorted by weekday (0 = Sunday); times are HH:MM. */
   workingHours: { weekday: number; start: string; end: string }[];
   availableNow: boolean;
+  /** Phase 9: certificate review status, and the admin's note when rejected. */
+  verification: { status: "none" | "pending" | "verified" | "rejected"; note: string | null };
   /** Editable professional profile (Phase 5). */
   bio: string | null;
   photo: { fileId: string; filePath: string } | null;
