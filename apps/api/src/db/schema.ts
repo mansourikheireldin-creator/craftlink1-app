@@ -3,7 +3,9 @@ import {
   boolean,
   check,
   date,
+  doublePrecision,
   index,
+  integer,
   pgTable,
   primaryKey,
   smallint,
@@ -234,6 +236,115 @@ export const craftsmanWorkingHours = pgTable(
     check("craftsman_working_hours_end_after_start", sql`${t.endsAt} > ${t.startsAt}`),
   ],
 );
+
+// ---------- Phase 6: jobs (client requests) and offers ----------
+
+export const JOB_URGENCIES = ["normal", "urgent"] as const;
+export type JobUrgency = (typeof JOB_URGENCIES)[number];
+/** open → in_progress (an offer accepted) → completed; open/in_progress → cancelled by the client. */
+export const JOB_STATUSES = ["open", "in_progress", "completed", "cancelled"] as const;
+export type JobStatus = (typeof JOB_STATUSES)[number];
+export const OFFER_STATUSES = ["pending", "accepted", "withdrawn", "declined"] as const;
+export type OfferStatus = (typeof OFFER_STATUSES)[number];
+
+/** A client's request for a craft in a commune. Matching craftsmen are notified and send offers. */
+export const jobs = pgTable(
+  "jobs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    clientUserId: uuid("client_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    craftSlug: text("craft_slug")
+      .notNull()
+      .references(() => crafts.slug),
+    communeSlug: text("commune_slug")
+      .notNull()
+      .references(() => communes.slug),
+    description: text("description").notNull(),
+    /** Optional GPS point (both or neither), shared only with craftsmen the client deals with. */
+    latitude: doublePrecision("latitude"),
+    longitude: doublePrecision("longitude"),
+    urgency: text("urgency", { enum: JOB_URGENCIES }).notNull().default("normal"),
+    status: text("status", { enum: JOB_STATUSES }).notNull().default("open"),
+    /** Set when the client stops taking offers (e.g. after accepting one). */
+    offersClosed: boolean("offers_closed").notNull().default(false),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    check("jobs_urgency_check", sql`${t.urgency} in ('normal', 'urgent')`),
+    check("jobs_status_check", sql`${t.status} in ('open', 'in_progress', 'completed', 'cancelled')`),
+    check("jobs_description_length", sql`char_length(${t.description}) between 10 and 1000`),
+    check("jobs_location_pair", sql`(${t.latitude} is null) = (${t.longitude} is null)`),
+    check(
+      "jobs_location_range",
+      sql`${t.latitude} is null or (${t.latitude} between -90 and 90 and ${t.longitude} between -180 and 180)`,
+    ),
+    check("jobs_cancelled_at", sql`(${t.status} = 'cancelled') = (${t.cancelledAt} is not null)`),
+    // Craftsmen browse open jobs by craft and commune; clients list their own, newest first.
+    index("jobs_match_idx").on(t.status, t.craftSlug, t.communeSlug),
+    index("jobs_client_idx").on(t.clientUserId, t.createdAt),
+  ],
+);
+
+/** Job photos on ImageKit (fileId + path), in display order; at most 5 per job. */
+export const jobPhotos = pgTable(
+  "job_photos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    jobId: uuid("job_id")
+      .notNull()
+      .references(() => jobs.id, { onDelete: "cascade" }),
+    fileId: text("file_id").notNull().unique(),
+    filePath: text("file_path").notNull(),
+    position: smallint("position").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique("job_photos_position_unique").on(t.jobId, t.position),
+    check("job_photos_position_range", sql`${t.position} between 0 and 4`),
+  ],
+);
+
+/** A craftsman's offer on a job: one per craftsman and job. */
+export const offers = pgTable(
+  "offers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    jobId: uuid("job_id")
+      .notNull()
+      .references(() => jobs.id, { onDelete: "cascade" }),
+    craftsmanProfileId: uuid("craftsman_profile_id")
+      .notNull()
+      .references(() => craftsmanProfiles.id, { onDelete: "cascade" }),
+    /** Estimate in Algerian dinars. */
+    priceDzd: integer("price_dzd").notNull(),
+    message: text("message").notNull(),
+    status: text("status", { enum: OFFER_STATUSES }).notNull().default("pending"),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    unique("offers_job_craftsman_unique").on(t.jobId, t.craftsmanProfileId),
+    check("offers_status_check", sql`${t.status} in ('pending', 'accepted', 'withdrawn', 'declined')`),
+    check("offers_price_range", sql`${t.priceDzd} between 1 and 10000000`),
+    check("offers_message_length", sql`char_length(${t.message}) between 1 and 500`),
+    check("offers_accepted_at", sql`(${t.status} = 'accepted') = (${t.acceptedAt} is not null)`),
+    index("offers_craftsman_idx").on(t.craftsmanProfileId, t.createdAt),
+  ],
+);
+
+export type Job = typeof jobs.$inferSelect;
+export type Offer = typeof offers.$inferSelect;
 
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
