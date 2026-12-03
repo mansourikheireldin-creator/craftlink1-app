@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 
+import { BannerStrip } from '@/components/directory/banner-strip';
 import { ClientScreen } from '@/components/directory/client-screen';
 import { CraftsmanCard } from '@/components/directory/craftsman-card';
 import { EmptyState, LOAD_ERROR, LoadingRow, SearchButton, SectionHeader } from '@/components/directory/ui';
@@ -10,6 +11,7 @@ import { craftIcon } from '@/components/onboarding/craftsman-controls';
 import { Icon } from '@/components/onboarding/icon';
 import { useOnboarding } from '@/components/onboarding/onboarding-provider';
 import { colors } from '@/constants/colors';
+import { fetchBanners } from '@/lib/banners';
 import { fetchCraftsmen, useLoad } from '@/lib/directory';
 import { fetchCatalog } from '@/lib/onboarding/onboarding-api';
 
@@ -45,12 +47,14 @@ export default function HomeScreen() {
   const firstName = state?.profile?.firstName;
   const catalog = useLoad('catalog', (token) => fetchCatalog(token));
   const featured = useLoad('featured', (token) => fetchCraftsmen(token, {}, 0, FEATURED_COUNT));
+  const promo = useLoad('banners', (token) => fetchBanners(token));
   const [refreshing, setRefreshing] = useState(false);
 
   const refresh = () => {
     setRefreshing(true);
     catalog.reload();
     featured.reload();
+    promo.reload();
     // The loads report their own state; the spinner only needs to acknowledge the pull.
     setTimeout(() => setRefreshing(false), 600);
   };
@@ -101,6 +105,13 @@ export default function HomeScreen() {
         <View className="-mt-6 px-3">
           <SearchButton onPress={() => openSearch()} />
         </View>
+
+        {/* Banners (admin panel). A failed load just hides the strip. */}
+        {promo.data?.length ? (
+          <View className="mt-6">
+            <BannerStrip banners={promo.data} />
+          </View>
+        ) : null}
 
         {/* Crafts */}
         <View className="mt-7">

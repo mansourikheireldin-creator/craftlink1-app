@@ -68,6 +68,46 @@ export async function deleteUserFolder(userId: string): Promise<void> {
   if (!res.ok && res.status !== 404) throw new Error(`ImageKit folder delete failed with HTTP ${res.status}`);
 }
 
+const basicAuth = (privateKey: string) => `Basic ${Buffer.from(`${privateKey}:`).toString("base64")}`;
+
+/**
+ * Uploads a file from the server (admin banners). The app never does this: it uploads directly
+ * with signed parameters. Returns ImageKit's file id and path.
+ */
+export async function uploadServerImage(file: File, folder: string): Promise<StoredImage> {
+  const { privateKey } = config();
+  const body = new FormData();
+  body.set("file", file, file.name || "image");
+  body.set("fileName", file.name || "banner");
+  body.set("folder", folder);
+  body.set("useUniqueFileName", "true");
+  const res = await fetch("https://upload.imagekit.io/api/v1/files/upload", {
+    method: "POST",
+    headers: { Authorization: basicAuth(privateKey) },
+    body,
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`ImageKit upload failed with HTTP ${res.status}`);
+  const saved = (await res.json()) as { fileId?: string; filePath?: string; fileType?: string };
+  if (!saved.fileId || !saved.filePath) throw new Error("ImageKit upload returned no file");
+  if (saved.fileType !== "image") {
+    await deleteImageFile(saved.fileId);
+    throw new ApiError(422, "not_an_image");
+  }
+  return { fileId: saved.fileId, filePath: saved.filePath };
+}
+
+/** Deletes one file by id. A file that is already gone is fine. */
+export async function deleteImageFile(fileId: string): Promise<void> {
+  const { privateKey } = config();
+  const res = await fetch(`${API_BASE}/files/${encodeURIComponent(fileId)}`, {
+    method: "DELETE",
+    headers: { Authorization: basicAuth(privateKey) },
+    cache: "no-store",
+  });
+  if (!res.ok && res.status !== 404) throw new Error(`ImageKit file delete failed with HTTP ${res.status}`);
+}
+
 export type StoredImage = { fileId: string; filePath: string };
 
 /**

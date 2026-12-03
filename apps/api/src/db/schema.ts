@@ -545,6 +545,37 @@ export const reviews = pgTable(
 
 export type Review = typeof reviews.$inferSelect;
 
+export const BANNER_LANGUAGES = ["all", "ar", "fr", "en"] as const;
+export type BannerLanguage = (typeof BANNER_LANGUAGES)[number];
+
+/**
+ * Phase 11: promotional banners on the client home screen, managed in the admin panel. The image is
+ * a public ImageKit file under /banners; the link is an https URL or an in-app path ("/search?...").
+ */
+export const banners = pgTable(
+  "banners",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    imageFileId: text("image_file_id").notNull(),
+    imagePath: text("image_path").notNull(),
+    linkUrl: text("link_url"),
+    language: text("language", { enum: BANNER_LANGUAGES }).notNull().default("all"),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Null = no end date. */
+    endsAt: timestamp("ends_at", { withTimezone: true }),
+    sortOrder: smallint("sort_order").notNull().default(0),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check("banners_language_check", sql`${t.language} in ('all', 'ar', 'fr', 'en')`),
+    check("banners_dates_check", sql`${t.endsAt} is null or ${t.endsAt} > ${t.startsAt}`),
+    index("banners_live_idx").on(t.active, t.sortOrder),
+  ],
+);
+
+export type Banner = typeof banners.$inferSelect;
+
 export type Job = typeof jobs.$inferSelect;
 export type Offer = typeof offers.$inferSelect;
 

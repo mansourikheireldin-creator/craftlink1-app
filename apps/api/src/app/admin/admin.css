@@ -42,3 +42,7 @@ input[type="number"] { width: 90px; }
 .item.low { border-color: var(--danger); }
 details summary { cursor: pointer; }
 details form { margin-top: 8px; }
+.field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.field input[type="text"] { min-width: 240px; }
+input[type="date"] { font: inherit; border: 1px solid var(--border); border-radius: 10px; padding: 7px 10px; background: var(--card); }
+.banner-thumb { width: 240px; height: 120px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); }

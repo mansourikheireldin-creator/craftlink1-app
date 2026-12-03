@@ -85,6 +85,13 @@
       "when": 1796296059786,
       "tag": "0011_craft_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796302283786,
+      "tag": "0012_banners",
+      "breakpoints": true
     }
   ]
 }

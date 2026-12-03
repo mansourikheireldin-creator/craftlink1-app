@@ -134,7 +134,7 @@ Legend: `- [ ]` to do · `- [x]` done
 - [x] Admin-only access (Clerk `publicMetadata.role = "admin"`, checked on every page and action) at `/admin`, Arabic RTL
 - [x] Verification queue: view certificates (10-minute signed private links), approve or reject with a reason
 - [x] Reports queue: mark handled or dismiss, cancel a reported request, ban the account (banned accounts list with unban)
-- [ ] Banners: upload, link, language, start and end dates, order
+- [x] Banners: upload, link, language, start and end dates, order (migration 0012; up to 5 live banners on the client home screen, links open in-app paths or https pages)
 - [x] Manage crafts (AR/FR/EN names, icons, order, active), and review "Other" craft names to turn into categories (migration 0011; inactive crafts are hidden from new sign-ups and requests)
 - [x] Basic users (search, ban/unban), jobs (status filter, cancel) and reviews lists
 
