@@ -30,6 +30,20 @@ describe('apiRequest', () => {
     await expect(apiRequest('/api/x', { token: 'tok' })).rejects.toBeInstanceOf(NetworkError);
   });
 
+  it('retries a read once after a dropped connection', async () => {
+    const fetchMock = mockFetch()
+      .mockRejectedValueOnce(new TypeError('Network request failed'))
+      .mockResolvedValueOnce(jsonResponse(200, { ok: true }));
+    await expect(apiRequest('/api/x', { token: 'tok' })).resolves.toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('never repeats a write automatically', async () => {
+    const fetchMock = mockFetch().mockRejectedValue(new TypeError('Network request failed'));
+    await expect(apiRequest('/api/x', { token: 'tok', method: 'POST', body: {} })).rejects.toBeInstanceOf(NetworkError);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('surfaces the server error code and field errors', async () => {
     mockFetch().mockResolvedValue(
       jsonResponse(422, { error: { code: 'validation_failed', fields: [{ field: 'birthDate', code: 'too_young' }] } }),

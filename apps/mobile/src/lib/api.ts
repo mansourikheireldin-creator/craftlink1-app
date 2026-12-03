@@ -6,6 +6,7 @@ import { currentDevHost, resolveApiUrl } from './api-url';
 
 const API_URL = resolveApiUrl(process.env.EXPO_PUBLIC_API_URL, currentDevHost());
 const TIMEOUT_MS = 15_000;
+const RETRY_DELAY_MS = 800;
 
 /** A full URL on the API host, for pages opened in the browser (e.g. the privacy policy). */
 export function apiUrl(path: string): string | null {
@@ -39,24 +40,36 @@ export async function apiRequest<T>(
   if (!API_URL) throw new Error('Missing EXPO_PUBLIC_API_URL — add it to .env (see .env.example).');
   if (!token) throw new ApiRequestError(401, 'unauthenticated');
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const send = async (): Promise<Response> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    try {
+      return await fetch(`${API_URL}${path}`, {
+        method,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json',
+          ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal: controller.signal,
+      });
+    } catch (error) {
+      throw new NetworkError(error instanceof Error ? error.message : 'network error');
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
   let response: Response;
   try {
-    response = await fetch(`${API_URL}${path}`, {
-      method,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/json',
-        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-      },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-      signal: controller.signal,
-    });
+    response = await send();
   } catch (error) {
-    throw new NetworkError(error instanceof Error ? error.message : 'network error');
-  } finally {
-    clearTimeout(timer);
+    // Phase 14: weak mobile connections drop requests now and then. Reads are safe to repeat, so a
+    // GET gets one more try after a short pause; writes are never repeated automatically.
+    if (!(error instanceof NetworkError) || method !== 'GET') throw error;
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+    response = await send();
   }
 
   const data = (await response.json().catch(() => null)) as

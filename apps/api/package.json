@@ -12,7 +12,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "test:integration": "node --env-file=.env.test --experimental-test-module-mocks --import tsx --test \"src/test/*.itest.ts\""
   },
   "dependencies": {
     "@clerk/nextjs": "7.10.6",

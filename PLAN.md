@@ -150,10 +150,10 @@ Legend: `- [ ]` to do · `- [x]` done
 - [x] Basic counts: sign-ups, jobs posted, offers, completed jobs (admin overview: total, last 7 and 30 days)
 
 ## Phase 14: Testing and QA
-- [ ] API tests: age rules, access control (chats, private certificates), job and offer state machine, review eligibility, blocks
-- [ ] End-to-end test: sign up → onboarding → post job → offer → accept → chat → done → review
-- [ ] Manual right-to-left check in Arabic, plus French and English, on iOS and Android
-- [ ] Slow network and offline error handling
+- [x] API tests: age rules, access control (chats, private certificates), job and offer state machine, review eligibility, blocks. Unit tests (`npm test`) plus integration tests against the Neon `test` branch (`npm run test:integration`, needs `apps/api/.env.test`)
+- [x] End-to-end test: post job → offer → accept → chat → done → review through the real API (`src/test/journey.itest.ts`); the on-phone version is in `docs/QA-CHECKLIST.md`
+- [ ] Manual right-to-left check in Arabic, plus French and English, on iOS and Android: checklist in `docs/QA-CHECKLIST.md` (to run by hand). The app UI is Arabic-only; FR/EN exist only on the legal pages
+- [x] Slow network and offline error handling: 15 s timeout, one automatic retry for reads, retry buttons, offline errors no longer sent to Sentry
 
 ## Phase 15: Closed beta (Boumerdès)
 - [ ] Production Neon branch, Vercel prod, EAS production builds

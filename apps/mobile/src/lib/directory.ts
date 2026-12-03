@@ -2,7 +2,7 @@ import { useAuth } from '@clerk/expo';
 import * as Sentry from '@sentry/react-native';
 import { useEffect, useState } from 'react';
 
-import { apiRequest } from '@/lib/api';
+import { apiRequest, ApiRequestError, NetworkError } from '@/lib/api';
 
 /** Mirrors apps/api/src/lib/directory/queries.ts. */
 export type CraftName = { slug: string; nameAr: string; nameFr: string; nameEn: string };
@@ -92,7 +92,9 @@ export function useLoad<T>(key: string | null, load: (token: string | null) => P
         if (current) setState({ data, error: null, loading: false });
       } catch (error) {
         if (!current) return;
-        Sentry.captureException(error, { tags: { area: 'directory' } });
+        // No connection or an expired session isn't a bug: the screen shows a retry, Sentry stays quiet.
+        const expected = error instanceof NetworkError || (error instanceof ApiRequestError && error.status === 401);
+        if (!expected) Sentry.captureException(error, { tags: { area: 'directory' } });
         setState((s) => ({ ...s, error, loading: false }));
       }
     })();
