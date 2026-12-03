@@ -52,7 +52,7 @@ Legend: `- [ ]` to do · `- [x]` done
 - [x] API client that sends the Clerk token (in development it follows the dev server's host)
 - [ ] Data cache (React Query)
 - [x] Sentry in the mobile app (tagged with Clerk user ID only)
-- [x] Register for Expo push notifications and save the token (`push_tokens`, migration 0010); needs an EAS project + development build to actually receive
+- [x] Register for Expo push notifications and save the token (`push_tokens`, migration 0010); EAS project, Firebase (FCM V1) and the Android development build are set up and tested (3 Dec 2026)
 
 ## Phase 3: Onboarding
 - [x] "Are you a craftsman or looking for a craftsman?" screen
@@ -128,7 +128,7 @@ Legend: `- [ ]` to do · `- [x]` done
 ## Phase 10: Safety
 - [x] Report a profile, job or user from a chat (with a reason); reports wait for the admin panel (reporting a single message or review: later)
 - [x] Block and unblock users (blocked users are hidden from search and job matching and cannot chat); unblock in الخصوصية والأمان
-- [ ] Safety notice for clients aged 15–17 and when inviting a craftsman home
+- [x] Safety notice for clients aged 15–17 (onboarding) and when inviting a craftsman home: shown before accepting an offer and before sharing a location in chat, with an extra parent/guardian tip for 15–17
 
 ## Phase 11: Admin panel (Next.js)
 - [x] Admin-only access (Clerk `publicMetadata.role = "admin"`, checked on every page and action) at `/admin`, Arabic RTL

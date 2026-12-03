@@ -11,6 +11,7 @@ import { StarPicker, Stars } from '@/components/directory/stars';
 import { EmptyState, LOAD_ERROR, LoadingRow } from '@/components/directory/ui';
 import { SectionLabel } from '@/components/onboarding/craftsman-controls';
 import { ErrorBanner } from '@/components/onboarding/onboarding-screen';
+import { HomeVisitNotice } from '@/components/safety/home-visit-notice';
 import { colors } from '@/constants/colors';
 import { ApiRequestError } from '@/lib/api';
 import { formatDzd } from '@/lib/craftsman-jobs';
@@ -183,16 +184,14 @@ function OfferCard({
         </View>
       ) : canAccept ? (
         choosing ? (
-          <View className="gap-2">
+          // Accepting is when the craftsman is invited home: show the safety reminder first.
+          <HomeVisitNotice variant="accept" busy={busy} onCancel={() => setChoosing(false)}>
             <Text className="text-right font-tajawal-medium text-[13.5px] text-ob-muted">
               هل تريد إغلاق الطلب أمام العروض الأخرى؟
             </Text>
             <Button label="قبول وإغلاق باقي العروض" tone="primary" disabled={busy} onPress={() => onAccept(true)} />
             <Button label="قبول مع إبقاء العروض مفتوحة" tone="secondary" disabled={busy} onPress={() => onAccept(false)} />
-            <Pressable onPress={() => setChoosing(false)} disabled={busy} accessibilityRole="button" className="self-center py-1">
-              <Text className="font-tajawal-bold text-[13.5px] text-ob-muted">رجوع</Text>
-            </Pressable>
-          </View>
+          </HomeVisitNotice>
         ) : (
           <Button label="قبول العرض" tone="primary" disabled={busy} onPress={() => setChoosing(true)} />
         )

@@ -21,6 +21,7 @@ import { Avatar } from '@/components/directory/avatar';
 import { ClientScreen } from '@/components/directory/client-screen';
 import { EmptyState, LOAD_ERROR, LoadingRow } from '@/components/directory/ui';
 import { Icon } from '@/components/onboarding/icon';
+import { HomeVisitNotice } from '@/components/safety/home-visit-notice';
 import { colors } from '@/constants/colors';
 import {
   CHAT_POLL_MS,
@@ -97,6 +98,8 @@ export default function ChatScreen() {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [attachOpen, setAttachOpen] = useState(false);
+  /** The safety reminder shows before a location is shared. */
+  const [confirmLocation, setConfirmLocation] = useState(false);
   const [confirmBlock, setConfirmBlock] = useState(false);
   const [blockedNow, setBlockedNow] = useState(false);
 
@@ -265,7 +268,21 @@ export default function ChatScreen() {
             </Text>
           </View>
         ) : null}
-        {!blocked && attachOpen ? (
+        {!blocked && attachOpen && confirmLocation ? (
+          <View className="border-t bg-ob-card px-4 py-3" style={{ borderColor: colors.ob.border }}>
+            <HomeVisitNotice
+              variant="location"
+              confirmLabel="مشاركة موقعي"
+              busy={sending}
+              onConfirm={() => {
+                setConfirmLocation(false);
+                void sendLocation();
+              }}
+              onCancel={() => setConfirmLocation(false)}
+            />
+          </View>
+        ) : null}
+        {!blocked && attachOpen && !confirmLocation ? (
           <View className="flex-row-reverse gap-3 border-t bg-ob-card px-4 py-3" style={{ borderColor: colors.ob.border }}>
             <Pressable
               onPress={sendPhoto}
@@ -276,7 +293,7 @@ export default function ChatScreen() {
               <Text className="font-tajawal-bold text-[14.5px] text-ob-teal">صورة</Text>
             </Pressable>
             <Pressable
-              onPress={sendLocation}
+              onPress={() => setConfirmLocation(true)}
               disabled={sending}
               accessibilityRole="button"
               className="flex-1 flex-row-reverse items-center justify-center gap-2 rounded-[12px] bg-ob-tealSoft py-3 active:opacity-80">
@@ -290,7 +307,10 @@ export default function ChatScreen() {
           className="flex-row-reverse items-end gap-2 border-t bg-ob-card px-3 pt-2"
           style={{ borderColor: colors.ob.border, paddingBottom: Math.max(insets.bottom, 10) }}>
           <Pressable
-            onPress={() => setAttachOpen((open) => !open)}
+            onPress={() => {
+              setAttachOpen((open) => !open);
+              setConfirmLocation(false);
+            }}
             disabled={sending}
             accessibilityRole="button"
             accessibilityLabel="إرفاق صورة أو موقع"
