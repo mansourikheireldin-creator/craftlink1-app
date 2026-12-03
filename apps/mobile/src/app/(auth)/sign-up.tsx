@@ -11,6 +11,7 @@ import { PrimaryButton } from '@/components/auth/primary-button';
 import { SocialAuthSection } from '@/components/auth/social-auth-section';
 import { clerkErrorCode, errorFor, PASSWORD_HINT, passwordProblem, toAuthError, type AuthError } from '@/lib/auth-errors';
 import { activateExistingSession } from '@/lib/auth-session';
+import { openLegal } from '@/lib/legal';
 import { toE164 } from '@/lib/phone';
 
 const SCREEN = 'sign-up';
@@ -184,6 +185,17 @@ export default function SignUpScreen() {
       <View className="mt-[16px]">
         <PrimaryButton label="إنشاء حساب" onPress={handleSignUp} loading={busy} />
       </View>
+
+      <Text className="mt-2 text-center font-tajawal text-[12.5px] leading-[20px] text-ink/70">
+        بإنشاء حساب فإنك توافق على{' '}
+        <Text accessibilityRole="link" onPress={() => openLegal('terms')} className="font-tajawal-bold text-brand-orange">
+          شروط الاستخدام
+        </Text>{' '}
+        و
+        <Text accessibilityRole="link" onPress={() => openLegal('privacy')} className="font-tajawal-bold text-brand-orange">
+          سياسة الخصوصية
+        </Text>
+      </Text>
 
       {errorFor(error, 'form') ? (
         <Text

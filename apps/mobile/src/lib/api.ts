@@ -7,6 +7,11 @@ import { currentDevHost, resolveApiUrl } from './api-url';
 const API_URL = resolveApiUrl(process.env.EXPO_PUBLIC_API_URL, currentDevHost());
 const TIMEOUT_MS = 15_000;
 
+/** A full URL on the API host, for pages opened in the browser (e.g. the privacy policy). */
+export function apiUrl(path: string): string | null {
+  return API_URL ? `${API_URL}${path}` : null;
+}
+
 export type ApiFieldError = { field: string; code: string };
 
 /** The server answered with an error body `{ error: { code, fields? } }`. */

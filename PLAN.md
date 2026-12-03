@@ -140,8 +140,8 @@ Legend: `- [ ]` to do · `- [x]` done
 
 ## Phase 12: Privacy and account
 - [x] Account deletion in the app (required by both stores): الخصوصية والأمان → حذف حسابي; photos removed (and by the Inngest job for dashboard deletions); reviews kept anonymised
-- [ ] Privacy policy and terms (AR/FR/EN), with Algerian Law 18-07 in mind
-- [ ] Ask for location and notification permissions only when needed, with clear explanations
+- [x] Privacy policy and terms (AR/FR/EN), with Algerian Law 18-07 in mind: public pages `/legal/privacy` and `/legal/terms` (`?lang=ar|fr|en`), linked from sign-up and الخصوصية والأمان. **Draft: needs a lawyer's review**, the `LEGAL_CONTACT_EMAIL` env var in Vercel, and the legal points under Open risks
+- [x] Ask for location and notification permissions only when needed, with clear explanations (notifications: an in-app card on the home screens before the OS prompt; location: only when sharing it in chat, after the safety notice)
 
 ## Phase 13: Monitoring
 - [ ] Sentry release tracking and source maps (mobile and API)
@@ -187,7 +187,7 @@ Legend: `- [ ]` to do · `- [x]` done
 1. Clerk SMS sign-in to Algeria (+213): support and cost
 2. Subscriptions on iOS and Android probably have to use Apple and Google in-app purchase, and Stripe doesn't work for Algerian merchants
 3. Facebook login needs Meta app review. Apple sign-in is required on iOS when other social logins are offered
-4. Clients aged 15–17 inviting adult strangers home, and personal data protection under Algerian Law 18-07
+4. Clients aged 15–17 inviting adult strangers home, and personal data protection under Algerian Law 18-07. To check with a lawyer before launch: declaring the processing to the ANPDP (national data protection authority), storing data with providers outside Algeria, and how to collect a guardian's consent for 15–17 year olds (today the app only states it in the terms)
 5. Empty directory at launch: craftsmen must be signed up first
 6. Arabic right-to-left quality and the wording of craft names
 7. Polling cost and delay if chat use grows

@@ -7,6 +7,7 @@ import { BannerStrip } from '@/components/directory/banner-strip';
 import { ClientScreen } from '@/components/directory/client-screen';
 import { CraftsmanCard } from '@/components/directory/craftsman-card';
 import { EmptyState, LOAD_ERROR, LoadingRow, SearchButton, SectionHeader } from '@/components/directory/ui';
+import { NotificationPrompt } from '@/components/notification-prompt';
 import { craftIcon } from '@/components/onboarding/craftsman-controls';
 import { Icon } from '@/components/onboarding/icon';
 import { useOnboarding } from '@/components/onboarding/onboarding-provider';
@@ -105,6 +106,8 @@ export default function HomeScreen() {
         <View className="-mt-6 px-3">
           <SearchButton onPress={() => openSearch()} />
         </View>
+
+        <NotificationPrompt role="client" />
 
         {/* Banners (admin panel). A failed load just hides the strip. */}
         {promo.data?.length ? (

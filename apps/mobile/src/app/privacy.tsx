@@ -7,6 +7,7 @@ import { ClientScreen } from '@/components/directory/client-screen';
 import { EmptyState, LOAD_ERROR, LoadingRow } from '@/components/directory/ui';
 import { colors } from '@/constants/colors';
 import { useLoad } from '@/lib/directory';
+import { openLegal } from '@/lib/legal';
 import { describeSaveError } from '@/lib/onboarding/errors';
 import { fetchBlocked, unblockUser, type BlockedUser } from '@/lib/safety';
 
@@ -68,6 +69,28 @@ export default function PrivacyScreen() {
         ) : (
           <Text className="text-right font-tajawal text-[14px] text-ob-muted">لم تحظر أحداً.</Text>
         )}
+
+        <View className="mt-10 border-t pt-5" style={{ borderColor: colors.ob.border }}>
+          <Text className="mb-3 text-right font-tajawal-bold text-[16px] text-ob-text">المستندات القانونية</Text>
+          <View className="overflow-hidden rounded-[16px] border bg-ob-card" style={{ borderColor: colors.ob.border }}>
+            {(
+              [
+                ['privacy', 'سياسة الخصوصية'],
+                ['terms', 'شروط الاستخدام'],
+              ] as const
+            ).map(([doc, label], i) => (
+              <Pressable
+                key={doc}
+                onPress={() => openLegal(doc)}
+                accessibilityRole="link"
+                className={`min-h-[52px] flex-row-reverse items-center px-4 active:bg-ob-tealSoft ${i ? 'border-t' : ''}`}
+                style={{ borderColor: colors.ob.border }}>
+                <Text className="flex-1 text-right font-tajawal-medium text-[15px] text-ob-text">{label}</Text>
+                <Text className="font-tajawal text-[18px] text-ob-muted">‹</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
 
         <View className="mt-10 border-t pt-5" style={{ borderColor: colors.ob.border }}>
           <Text className="mb-1 text-right font-tajawal-bold text-[16px] text-ob-text">حذف الحساب</Text>

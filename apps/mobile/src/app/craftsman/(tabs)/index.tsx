@@ -5,6 +5,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Avatar } from '@/components/directory/avatar';
 import { ClientScreen } from '@/components/directory/client-screen';
 import { EmptyState, SectionHeader } from '@/components/directory/ui';
+import { NotificationPrompt } from '@/components/notification-prompt';
 import { ToggleRow } from '@/components/onboarding/controls';
 import { Icon } from '@/components/onboarding/icon';
 import { useOnboarding } from '@/components/onboarding/onboarding-provider';
@@ -101,6 +102,7 @@ export default function CraftsmanHomeScreen() {
         <View className="mt-2">
           <ErrorBanner message={error} />
         </View>
+        <NotificationPrompt role="craftsman" />
 
         {/* Profile completeness */}
         {c ? (

@@ -10,8 +10,8 @@ import { apiRequest } from '@/lib/api';
 
 /**
  * Push notifications. Remote pushes need a development or store build with an EAS project id
- * (`npx eas-cli init` writes it to app.json); in Expo Go or on a simulator registration is
- * skipped quietly and the app works without pushes.
+ * (in app.json); in Expo Go or on a simulator registration is skipped quietly and the app works
+ * without pushes.
  */
 
 // Show notifications while the app is open too.
@@ -31,22 +31,38 @@ function projectId(): string | undefined {
   return extra?.eas?.projectId ?? Constants.easConfig?.projectId ?? undefined;
 }
 
+export type PushPermission = 'granted' | 'ask' | 'denied' | 'unavailable';
+
+/** Where notification permission stands, without asking: "ask" means the OS prompt can still be shown. */
+export async function pushPermission(): Promise<PushPermission> {
+  if (Platform.OS === 'web' || !Device.isDevice || !projectId()) return 'unavailable';
+  try {
+    const { status, canAskAgain } = await Notifications.getPermissionsAsync();
+    if (status === 'granted') return 'granted';
+    return canAskAgain ? 'ask' : 'denied';
+  } catch {
+    return 'unavailable';
+  }
+}
+
 /**
- * Asks for permission (once; the OS remembers the answer), gets this device's Expo push token and
- * saves it for the signed-in user. Safe to call on every app start.
+ * Gets this device's Expo push token and saves it for the signed-in user. Safe on every app start:
+ * without `ask` it only registers when permission was already given (Phase 12: the OS prompt is
+ * shown only after the in-app explanation, see NotificationPrompt).
  */
-export async function registerForPush(token: string | null): Promise<void> {
-  if (Platform.OS === 'web' || !Device.isDevice || !projectId()) return;
+export async function registerForPush(token: string | null, { ask = false }: { ask?: boolean } = {}): Promise<boolean> {
+  if (Platform.OS === 'web' || !Device.isDevice || !projectId()) return false;
   try {
     if (Platform.OS === 'android') {
+      // Android 13+ shows the permission prompt only once a channel exists.
       await Notifications.setNotificationChannelAsync('default', {
         name: 'الإشعارات',
         importance: AndroidImportance.HIGH,
       });
     }
     let { status } = await Notifications.getPermissionsAsync();
-    if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
-    if (status !== 'granted') return;
+    if (status !== 'granted' && ask) status = (await Notifications.requestPermissionsAsync()).status;
+    if (status !== 'granted') return false;
 
     const push = (await Notifications.getExpoPushTokenAsync({ projectId: projectId() })).data;
     await apiRequest('/api/push-token', {
@@ -55,8 +71,10 @@ export async function registerForPush(token: string | null): Promise<void> {
       body: { token: push, platform: Platform.OS === 'ios' ? 'ios' : 'android' },
     });
     registeredToken = push;
+    return true;
   } catch (err) {
     Sentry.captureException(err, { tags: { area: 'push', action: 'register' } });
+    return false;
   }
 }
 
