@@ -1,4 +1,5 @@
 import path from "node:path";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
@@ -14,4 +15,12 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Phase 13: Sentry releases (named after the Vercel git commit) and source maps. Maps are only
+// uploaded when SENTRY_AUTH_TOKEN is set in Vercel; without it the build simply skips the upload.
+export default withSentryConfig(nextConfig, {
+  org: "mansouri-ilyes",
+  project: "craft-api",
+  silent: !process.env.CI,
+  telemetry: false,
+  sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN },
+});

@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
@@ -95,4 +96,29 @@ export const syncUserDeleted = inngest.createFunction(
   },
 );
 
-export const functions = [syncUserCreated, syncUserUpdated, syncUserDeleted, ...notifyFunctions];
+/**
+ * Phase 13: Inngest emits inngest/function.failed once a run has used up its retries (4 by
+ * default). Report it to Sentry so a stuck sync or notification raises the same alerts as API
+ * errors. Only the function id, run id and error go out, never the event payload.
+ */
+export const reportFailures = inngest.createFunction(
+  { id: "report-function-failures", retries: 0, triggers: [{ event: "inngest/function.failed" }] },
+  async ({ event }) => {
+    const data = event.data as {
+      function_id?: string;
+      run_id?: string;
+      error?: { name?: string; message?: string; stack?: string };
+    };
+    const error = new Error(data.error?.message ?? "Inngest function failed");
+    error.name = data.error?.name ?? "InngestFunctionFailed";
+    if (data.error?.stack) error.stack = data.error.stack;
+    Sentry.captureException(error, {
+      tags: { area: "inngest", function: data.function_id ?? "unknown" },
+      extra: { runId: data.run_id },
+    });
+    await Sentry.flush(2000);
+    return { reported: data.function_id ?? null };
+  },
+);
+
+export const functions = [syncUserCreated, syncUserUpdated, syncUserDeleted, ...notifyFunctions, reportFailures];

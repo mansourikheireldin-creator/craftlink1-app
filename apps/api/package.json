@@ -17,6 +17,7 @@
   "dependencies": {
     "@clerk/nextjs": "7.10.6",
     "@neondatabase/serverless": "1.2.1",
+    "@sentry/nextjs": "^11.23.0",
     "drizzle-orm": "0.45.4",
     "inngest": "4.26.2",
     "next": "16.4.6",

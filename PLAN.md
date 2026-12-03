@@ -144,10 +144,10 @@ Legend: `- [ ]` to do · `- [x]` done
 - [x] Ask for location and notification permissions only when needed, with clear explanations (notifications: an in-app card on the home screens before the OS prompt; location: only when sharing it in chat, after the safety notice)
 
 ## Phase 13: Monitoring
-- [ ] Sentry release tracking and source maps (mobile and API)
-- [ ] Alerts for new error spikes
-- [ ] Inngest failure alerts and retries reviewed
-- [ ] Basic counts: sign-ups, jobs posted, offers, completed jobs
+- [x] Sentry release tracking and source maps (mobile and API): API reports to the new `craft-api` project (no personal data: `dataCollection` off + `scrubEvent`), releases named after the git commit. Source-map upload needs `SENTRY_AUTH_TOKEN` in Vercel (API) and as an EAS environment variable (app)
+- [x] Alerts for new error spikes: Sentry emails for a new or returning error and for 20+ errors in an hour, production only, both projects
+- [x] Inngest failure alerts and retries reviewed: every function keeps Inngest's 4 retries; `report-function-failures` sends runs that still fail to Sentry
+- [x] Basic counts: sign-ups, jobs posted, offers, completed jobs (admin overview: total, last 7 and 30 days)
 
 ## Phase 14: Testing and QA
 - [ ] API tests: age rules, access control (chats, private certificates), job and offer state machine, review eligibility, blocks

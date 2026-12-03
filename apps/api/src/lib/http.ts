@@ -1,3 +1,5 @@
+import * as Sentry from "@sentry/nextjs";
+
 /**
  * Shared helpers for JSON API routes called by the mobile app.
  * Error format: `{ error: { code, fields? } }`. The app maps codes to localized messages.
@@ -66,6 +68,8 @@ export function handler<Ctx = unknown>(route: string, fn: (req: Request, ctx: Ct
       }
       // Log the route and error only: never request bodies, tokens or personal data.
       console.error(`[api] ${route} failed:`, err instanceof Error ? err.message : err);
+      // Phase 13: report to Sentry (craft-api); scrubEvent strips headers, bodies and user data.
+      Sentry.captureException(err, { tags: { route } });
       return json(req, { error: { code: "server_error" } }, 500);
     }
   };
