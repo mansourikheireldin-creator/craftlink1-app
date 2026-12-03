@@ -20,7 +20,7 @@ const tileShadow = '0px 2px 8px rgba(120, 84, 40, 0.06)';
 
 const openSearch = (params?: { craft: string }) => router.push({ pathname: '/search', params });
 
-function CraftShortcut({ slug, label }: { slug: string; label: string }) {
+function CraftShortcut({ slug, icon, label }: { slug: string; icon?: string | null; label: string }) {
   return (
     <Pressable
       onPress={() => openSearch({ craft: slug })}
@@ -28,7 +28,7 @@ function CraftShortcut({ slug, label }: { slug: string; label: string }) {
       accessibilityLabel={label}
       className="flex-1 items-center gap-1.5 rounded-[14px] border bg-ob-card px-1 py-3 active:opacity-80"
       style={{ borderColor: colors.ob.border, boxShadow: tileShadow }}>
-      <Icon {...craftIcon(slug)} size={26} />
+      <Icon {...craftIcon(slug, icon)} size={26} />
       <Text numberOfLines={1} className="text-center font-tajawal-bold text-[12.5px] text-ob-text">
         {label}
       </Text>
@@ -114,7 +114,7 @@ export default function HomeScreen() {
               {rows.map((row) => (
                 <View key={row[0].slug} className="flex-row-reverse gap-3">
                   {row.map((c) => (
-                    <CraftShortcut key={c.slug} slug={c.slug} label={c.nameAr} />
+                    <CraftShortcut key={c.slug} slug={c.slug} icon={c.icon} label={c.nameAr} />
                   ))}
                   {/* Keep tiles the same width on a short last row. */}
                   {Array.from({ length: COLUMNS - row.length }, (_, i) => (

@@ -91,7 +91,14 @@ export type CraftsmanProfileInput = {
   portfolio?: ImageRef[];
 };
 
-export type CatalogCraft = { slug: string; nameAr: string; nameFr: string; nameEn: string };
+export type CatalogCraft = {
+  slug: string;
+  nameAr: string;
+  nameFr: string;
+  nameEn: string;
+  /** Admin-chosen icon key (Phase 11); missing from older API versions. */
+  icon?: string | null;
+};
 export type CatalogCommune = { slug: string; wilayaCode: number; nameAr: string; nameFr: string };
 export type Catalog = { crafts: CatalogCraft[]; communes: CatalogCommune[] };
 

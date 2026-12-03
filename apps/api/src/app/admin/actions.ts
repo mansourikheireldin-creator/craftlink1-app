@@ -91,6 +91,7 @@ export async function cancelJobAsAdmin(form: FormData) {
       .where(and(eq(offers.jobId, jobId), eq(offers.status, "pending"))),
   ]);
   revalidatePath("/admin/reports");
+  revalidatePath("/admin/jobs");
 }
 
 /** Closes a report as handled ("resolved") or not actionable ("dismissed"). */

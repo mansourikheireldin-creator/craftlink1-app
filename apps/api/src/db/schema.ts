@@ -91,6 +91,10 @@ export const crafts = pgTable("crafts", {
   nameFr: text("name_fr").notNull(),
   nameEn: text("name_en").notNull(),
   sortOrder: smallint("sort_order").notNull(),
+  /** Phase 11: inactive crafts can't be picked for new profiles or requests; existing ones keep it. */
+  active: boolean("active").notNull().default(true),
+  /** Phase 11: icon key chosen by an admin (the app maps it to a symbol); null = by slug / generic. */
+  icon: text("icon"),
 });
 
 /** Communes served by the app (reference data, seeded by migration 0002). Boumerdès = wilaya 35. */

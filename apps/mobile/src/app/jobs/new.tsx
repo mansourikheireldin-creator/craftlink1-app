@@ -134,6 +134,7 @@ export default function NewJobScreen() {
                     <CraftTile
                       key={c.slug}
                       slug={c.slug}
+                      icon={c.icon}
                       label={c.nameAr}
                       selected={craft === c.slug}
                       onPress={() => {

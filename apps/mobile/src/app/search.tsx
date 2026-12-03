@@ -128,7 +128,7 @@ export default function SearchScreen() {
             label={c.nameAr}
             selected={craft === c.slug}
             onPress={() => setCraft(craft === c.slug ? null : c.slug)}
-            icon={<Icon {...craftIcon(c.slug)} size={16} color={craft === c.slug ? '#FFFFFF' : colors.ob.teal} />}
+            icon={<Icon {...craftIcon(c.slug, c.icon)} size={16} color={craft === c.slug ? '#FFFFFF' : colors.ob.teal} />}
           />
         ))}
       </ChipRow>

@@ -46,6 +46,7 @@ export function CraftsEditor({
               <CraftTile
                 key={craft.slug}
                 slug={craft.slug}
+                icon={craft.icon}
                 label={craft.nameAr}
                 selected={c.primary === craft.slug}
                 onPress={() => choosePrimary(craft.slug)}

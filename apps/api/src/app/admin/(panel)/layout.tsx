@@ -28,7 +28,10 @@ export default async function AdminPanelLayout({ children }: { children: ReactNo
         <Link href="/admin">نظرة عامة</Link>
         <Link href="/admin/verification">طلبات التوثيق</Link>
         <Link href="/admin/reports">البلاغات</Link>
-        <Link href="/admin/users">الحسابات المحظورة</Link>
+        <Link href="/admin/users">المستخدمون</Link>
+        <Link href="/admin/jobs">الطلبات</Link>
+        <Link href="/admin/reviews">التقييمات</Link>
+        <Link href="/admin/crafts">الحرف</Link>
         <div style={{ flex: 1 }} />
         <SignOutButton redirectUrl="/admin/sign-in">
           <button className="secondary">تسجيل الخروج</button>

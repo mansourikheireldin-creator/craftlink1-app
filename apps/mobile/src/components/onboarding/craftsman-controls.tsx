@@ -22,7 +22,40 @@ export const CRAFT_ICONS: Record<string, IconName> = {
   other: { ios: 'ellipsis', material: 'more_horiz' },
 };
 const FALLBACK_ICON: IconName = { ios: 'wrench.adjustable', material: 'build' };
-export const craftIcon = (slug: string) => CRAFT_ICONS[slug] ?? FALLBACK_ICON;
+
+/**
+ * Icons an admin can pick for a craft (crafts.icon). Keys mirror apps/api/src/lib/craft-icons.ts;
+ * keep both lists in sync.
+ */
+export const CRAFT_ICON_CHOICES: Record<string, IconName> = {
+  plumbing: { ios: 'wrench.and.screwdriver', material: 'plumbing' },
+  bolt: { ios: 'bolt', material: 'bolt' },
+  format_paint: { ios: 'paintbrush.pointed', material: 'format_paint' },
+  carpenter: { ios: 'hammer', material: 'carpenter' },
+  foundation: { ios: 'building.2', material: 'foundation' },
+  grid_view: { ios: 'square.grid.2x2', material: 'grid_view' },
+  ac_unit: { ios: 'snowflake', material: 'ac_unit' },
+  construction: { ios: 'flame', material: 'construction' },
+  window: { ios: 'window.vertical.closed', material: 'window' },
+  layers: { ios: 'square.stack.3d.up', material: 'layers' },
+  build: { ios: 'wrench.adjustable', material: 'build' },
+  cleaning_services: { ios: 'sparkles', material: 'cleaning_services' },
+  yard: { ios: 'leaf', material: 'yard' },
+  roofing: { ios: 'house', material: 'roofing' },
+  handyman: { ios: 'hammer.fill', material: 'handyman' },
+  local_shipping: { ios: 'truck.box', material: 'local_shipping' },
+  lock: { ios: 'lock', material: 'lock' },
+  chair: { ios: 'sofa', material: 'chair' },
+  water_drop: { ios: 'drop', material: 'water_drop' },
+  solar_power: { ios: 'sun.max', material: 'solar_power' },
+  tv: { ios: 'tv', material: 'tv' },
+  car_repair: { ios: 'car', material: 'car_repair' },
+  more_horiz: { ios: 'ellipsis', material: 'more_horiz' },
+};
+
+/** The admin-chosen icon first, then the built-in one for the slug, then a generic tool. */
+export const craftIcon = (slug: string, icon?: string | null) =>
+  (icon ? CRAFT_ICON_CHOICES[icon] : undefined) ?? CRAFT_ICONS[slug] ?? FALLBACK_ICON;
 
 const cardShadow = '0px 2px 8px rgba(120, 84, 40, 0.07)';
 
@@ -40,11 +73,14 @@ function SelectedBadge() {
 /** Square craft tile for the primary-craft grid (single choice, radio semantics). */
 export function CraftTile({
   slug,
+  icon,
   label,
   selected,
   onPress,
 }: {
   slug: string;
+  /** Admin-chosen icon key from the catalog. */
+  icon?: string | null;
   label: string;
   selected: boolean;
   onPress: () => void;
@@ -64,7 +100,7 @@ export function CraftTile({
           backgroundColor: selected ? colors.ob.tealSoft : colors.ob.card,
           boxShadow: cardShadow,
         }}>
-        <Icon {...craftIcon(slug)} size={28} />
+        <Icon {...craftIcon(slug, icon)} size={28} />
         <Text numberOfLines={2} className="text-center font-tajawal-bold text-[13.5px] leading-[19px] text-ob-text">
           {label}
         </Text>

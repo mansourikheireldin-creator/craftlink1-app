@@ -78,6 +78,13 @@
       "when": 1796230233513,
       "tag": "0010_push_tokens",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796296059786,
+      "tag": "0011_craft_admin",
+      "breakpoints": true
     }
   ]
 }

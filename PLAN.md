@@ -135,8 +135,8 @@ Legend: `- [ ]` to do · `- [x]` done
 - [x] Verification queue: view certificates (10-minute signed private links), approve or reject with a reason
 - [x] Reports queue: mark handled or dismiss, cancel a reported request, ban the account (banned accounts list with unban)
 - [ ] Banners: upload, link, language, start and end dates, order
-- [ ] Manage crafts (AR/FR/EN names, icons, order, active), and review "Other" craft names to turn into categories
-- [ ] Basic users, jobs and reviews lists
+- [x] Manage crafts (AR/FR/EN names, icons, order, active), and review "Other" craft names to turn into categories (migration 0011; inactive crafts are hidden from new sign-ups and requests)
+- [x] Basic users (search, ban/unban), jobs (status filter, cancel) and reviews lists
 
 ## Phase 12: Privacy and account
 - [x] Account deletion in the app (required by both stores): الخصوصية والأمان → حذف حسابي; photos removed (and by the Inngest job for dashboard deletions); reviews kept anonymised
